@@ -1,140 +1,152 @@
-<div align="center">
+![Funding Bot banner](assets/funding-bot-banner.svg)
 
-  <img src="https://capsule-render.vercel.app/api?type=waving&height=220&color=0:101820,45:0B7285,100:2F9E44&text=Funding%20Bot&fontColor=FFFFFF&fontAlign=50&fontAlignY=38&desc=Cash%20%26%20Carry%20engine%20with%20deterministic%20risk%20control&descAlign=50&descAlignY=58&animation=fadeIn" alt="Funding Bot banner" width="100%" />
+# Funding Bot
 
-  <a href="https://github.com/Insular2895/Funding">
-    <img src="https://readme-typing-svg.demolab.com?font=Inter&weight=700&size=22&duration=2400&pause=700&color=0B7285&center=true&vCenter=true&width=760&lines=Backtest+%E2%86%92+Paper+%E2%86%92+Live;Un+pipeline.+Les+memes+decisions.;Deterministe.+Auditable.+Vendable." alt="Animated project statement" />
-  </a>
+**Moteur cash & carry deterministe pour backtester, simuler en paper-live et executer une strategie de funding avec audit complet.**
 
-  <p>
-    <img src="https://img.shields.io/badge/status-specification%20first-0B7285?style=for-the-badge" alt="Project status" />
-    <img src="https://img.shields.io/badge/pipeline-backtest%20%7C%20paper%20%7C%20live-2F9E44?style=for-the-badge" alt="Pipeline" />
-    <img src="https://img.shields.io/badge/engine-tick--driven-101820?style=for-the-badge" alt="Tick-driven engine" />
-    <img src="https://img.shields.io/badge/risk-kill%20switch-C92A2A?style=for-the-badge" alt="Risk controls" />
-  </p>
-
-  <p>
-    <a href="./SPEC.md"><img src="https://img.shields.io/badge/read-SPEC.md-0B7285?style=flat-square" alt="Read SPEC.md" /></a>
-    <a href="./ROADMAP.md"><img src="https://img.shields.io/badge/read-ROADMAP.md-2F9E44?style=flat-square" alt="Read ROADMAP.md" /></a>
-    <img src="https://img.shields.io/badge/mode-deterministic-101820?style=flat-square" alt="Deterministic mode" />
-    <img src="https://img.shields.io/badge/lookahead-forbidden-C92A2A?style=flat-square" alt="No lookahead" />
-  </p>
-
-</div>
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![Trading engine](https://img.shields.io/badge/Trading%20Engine-Tick%20Driven-0F766E)
+![Backtest](https://img.shields.io/badge/Mode-Backtest-1D4ED8)
+![Paper Live](https://img.shields.io/badge/Mode-Paper%20Live-16A34A)
+![Live](https://img.shields.io/badge/Mode-Live-DC2626)
+![Spec first](https://img.shields.io/badge/Doctrine-SPEC%20First-111827)
 
 ---
 
-## Vision
+Funding Bot est concu comme un moteur de decision vendable, reproductible et audit-ready. Le projet vise une strategie de carry / cash & carry sur contrats perpetuals, avec une contrainte centrale : **backtest, paper-live et live doivent partager exactement le meme pipeline metier**.
 
-Funding Bot est un moteur de trading cash & carry concu pour valider, executer et auditer des strategies de funding sur trois modes d'execution :
+Seules trois implementations peuvent changer selon le mode :
 
-- **Backtest** : validation historique sur datasets controles.
-- **Paper-live** : donnees reelles, execution simulee.
-- **Live** : execution reelle avec le meme pipeline de decision.
+| Couche | Backtest | Paper-live | Live |
+|---|---:|---:|---:|
+| Clock | historique | temps reel | temps reel |
+| DataSource | dataset local | donnees marche | donnees marche |
+| Broker | simule | simule | reel |
 
-Le projet repose sur une contrainte produit centrale : **le moteur de decision doit rester identique en backtest, paper-live et live**. Seules les implementations de la clock, de la source de donnees et du broker peuvent differer.
+Tout le reste reste commun : features, scores, market filter, risk, decision, ledger, portfolio, observability et replay.
 
-## Source De Verite
-
-Ce repository est specification-first. Les documents ci-dessous definissent le produit et l'ordre d'execution :
+## Documents Canonique
 
 | Document | Role |
-| --- | --- |
-| [`SPEC.md`](./SPEC.md) | Contrat produit canonique : invariants, regles de pipeline, doctrine de configuration, modele de risque, observabilite et contraintes de deploiement client. |
-| [`ROADMAP.md`](./ROADMAP.md) | Plan d'execution : discipline repo, ordre des phases, livrables et definition of done. |
+|---|---|
+| [`SPEC.md`](SPEC.md) | Source de verite produit : invariants, contrats, logique de risque, observabilite, packaging client et regles de validation. |
+| [`ROADMAP.md`](ROADMAP.md) | Ordre d'execution : phases, livrables, workflow Git, definition of done et discipline de merge. |
 
-Toute modification de comportement, d'interface, de convention ou de contrat doit etre ecrite dans `SPEC.md` avant implementation.
+> Toute modification de comportement, d'interface ou de convention doit d'abord etre ecrite dans `SPEC.md`, puis seulement implementee.
 
-## Non Negociables
+## Doctrine
 
-| Regle | Sens |
-| --- | --- |
-| **Pipeline unique** | Backtest, paper-live et live partagent les memes modules metier. |
-| **Moteur tick-driven** | Chaque decision est declenchee par un tick explicite et timestamped. |
-| **No lookahead** | Une decision a `ts` ne lit que les donnees disponibles a `ts` ou avant. |
-| **Cfg-only** | Aucun defaut cache dans la logique metier. Une config manquante doit echouer a la validation. |
-| **Decisions auditables** | Chaque `HOLD`, `SKIP`, entree, sortie et action de risque doit etre loguee avec des reason codes stables. |
-| **Risque avant performance** | Survie, kill switches et controle d'exposition passent avant l'optimisation du PnL. |
+| Principe | Definition |
+|---|---|
+| **Pipeline unique** | Un seul moteur, enrichi couche par couche. Pas de logique metier divergente entre backtest, paper-live et live. |
+| **Tick-driven** | Toute decision est declenchee par un tick explicite et timestamped. Aucune decision implicite entre deux etats. |
+| **No lookahead** | A `ts`, le moteur ne lit jamais de donnees futures. Les caches et features restent strictement bornes par le temps. |
+| **Cfg-only** | Aucun seuil cache dans le code metier. Les parametres viennent de la configuration et sont valides. |
+| **ReasonCodes stables** | Chaque `HOLD`, `SKIP`, entree, sortie ou kill switch doit etre explicable par un code stable. |
+| **Survie avant PnL** | Le produit optimise d'abord la robustesse, l'exposition, l'auditabilite et la capturabilite du funding. |
 
-## Architecture Cible
+## Pipeline Cible
 
-```text
-project-root/
-├─ SPEC.md
-├─ ROADMAP.md
-├─ README.md
-├─ pyproject.toml
-├─ funding_bot_cli.py
-├─ funding_bot/
-│  ├─ config/
-│  ├─ domain/
-│  ├─ data/
-│  ├─ features/
-│  ├─ scores/
-│  ├─ strategy/
-│  ├─ risk/
-│  ├─ execution/
-│  ├─ runners/
-│  ├─ observability/
-│  └─ state/
-├─ tests/
-│  ├─ unit/
-│  ├─ integration/
-│  └─ e2e/
-├─ runs/
-│  ├─ backtests/
-│  ├─ reports/
-│  ├─ logs/
-│  └─ control/
-├─ docker/
-└─ infra/
+```mermaid
+flowchart LR
+    A["Clock"] --> B["DataSource"]
+    B --> C["Features"]
+    C --> D["Scores"]
+    D --> E["Market Filter"]
+    E --> F["Risk"]
+    F --> G["Decision"]
+    G --> H["Broker"]
+    G --> I["Ledger"]
+    I --> J["Portfolio"]
+    G --> K["JSONL Logs"]
+    K --> L["Replay / Audit"]
+
+    classDef core fill:#0f172a,stroke:#14b8a6,color:#f8fafc;
+    classDef risk fill:#1f2937,stroke:#f59e0b,color:#f8fafc;
+    classDef audit fill:#111827,stroke:#22c55e,color:#f8fafc;
+
+    class A,B,C,D,E,G,H,I,J core;
+    class F risk;
+    class K,L audit;
 ```
 
-## Phases D'Execution
+## Ce Que Le Produit Doit Prouver
 
-| Phase | Focus | Sortie attendue |
-| --- | --- | --- |
-| **-1** | Discipline repository | `main` stable, regles de branches, regles de merge, structure repo figee. |
-| **0** | Skeleton + vertical slice | Pipeline minimal end-to-end executable et testable. |
-| **1+** | Modules incrementaux | Chaque feature arrive sous forme de vertical slice testee. |
-| **4/5** | Campagnes de backtest et validation | Le scope dataset doit etre explicitement valide avant tout lancement. |
+| Question | Reponse attendue |
+|---|---|
+| Pourquoi le bot a agi ? | ReasonCode stable, timestamp precis, features et scores associes. |
+| Quelles donnees etaient visibles ? | Donnees disponibles a `ts`, jamais apres `ts`. |
+| Le live est-il coherent avec le backtest ? | Meme pipeline decisionnel, seules les couches clock/data/broker changent. |
+| Peut-on rejouer un incident ? | Logs JSONL stricts, 1 ligne par tick, replay deterministe du moteur. |
+| Peut-on vendre le produit ? | Packaging Docker / tar.zst, licence, revocation, commandes operateur et Telegram. |
 
-## Doctrine Operationnelle
-
-Le bot doit etre explicable apres coup. Les logs ne sont pas decoratifs : ils font partie du produit.
-
-Chaque decision doit permettre de comprendre :
-
-- quelles donnees etaient disponibles,
-- quelles features et quels scores ont ete calcules,
-- quelles contraintes de risque se sont appliquees,
-- quel reason code a ete emis,
-- si le moteur a tenu, ignore, entre, sorti ou stoppe.
-
-## Git Discipline
-
-`main` est la branche stable et demonstrable. Le travail de feature doit se faire sur des branches dediees :
+## Structure Cible
 
 ```text
-feature/<name>
-fix/<name>
-experiment/<name>
+Funding/
+├── SPEC.md
+├── ROADMAP.md
+├── README.md
+├── pyproject.toml
+├── funding_bot_cli.py
+├── funding_bot/
+│   ├── config/
+│   ├── domain/
+│   ├── data/
+│   ├── features/
+│   ├── scores/
+│   ├── strategy/
+│   ├── risk/
+│   ├── execution/
+│   ├── runners/
+│   ├── observability/
+│   └── state/
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   └── e2e/
+├── runs/
+│   ├── backtests/
+│   ├── reports/
+│   ├── logs/
+│   └── control/
+├── docker/
+└── infra/
 ```
 
-Avant merge vers `main`, une feature doit passer :
+## Roadmap Courte
 
-1. des tests isoles,
-2. des tests de feature complete,
-3. des tests end-to-end du bot.
+| Phase | Objectif | Definition of Done |
+|---|---|---|
+| **-1** | Structure repo, workflow Git, discipline de merge | `main` stable, branches conventionnees, structure figee, merge rule acceptee. |
+| **0** | Skeleton + vertical slice | Premier pipeline end-to-end executable et teste. |
+| **1** | Donnees, domaine, configuration | Contrats de donnees, schema config, validation stricte. |
+| **2** | Features, scores, filtres | Calculs reproductibles, sans lookahead, couverts par tests. |
+| **3** | Risk, decision, ledger | Decisions deterministes, raison unique, audit complet. |
+| **4+** | Backtest, paper-live, live | Campagnes validees sur scope dataset explicite. |
 
-## Statut Actuel
+## Workflow Git
 
-Le repository est actuellement en phase de specification et de structure. L'implementation commence uniquement apres validation de la Phase `-1`.
+`main` represente la version stable, demonstrable et vendable. Aucun commit metier experimental ne doit y arriver directement.
+
+```text
+main                  version stable
+develop               integration intermediaire
+feature/<nom>         nouvelle fonctionnalite complete
+fix/<nom>             correction ciblee
+experiment/<nom>      exploration non mergee directement
+```
+
+Avant merge vers `main`, une feature doit avoir ete testee :
+
+1. en isolement,
+2. comme feature complete,
+3. end-to-end avec le bot complet.
+
+## Statut
+
+Le repository est actuellement en **Phase -1** : specification, structure et discipline de travail. Aucune logique metier ne doit etre ajoutee tant que la base repo n'est pas propre, controlee et reversible.
 
 ---
 
-<div align="center">
-
-  <sub>Construit pour la recherche deterministe, l'execution controlee et l'auditabilite client-grade.</sub>
-
-</div>
+*Projet construit autour d'une idee simple : si une decision ne peut pas etre rejouee, expliquee et auditee, elle ne doit pas piloter de capital.*
