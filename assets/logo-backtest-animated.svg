@@ -4,10 +4,13 @@
   <defs><linearGradient id="bg" x1="0" x2="1"><stop offset="0%" stop-color="#20252e"/><stop offset="100%" stop-color="#253d8a"/></linearGradient></defs>
   <rect width="150" height="28" rx="6" fill="url(#bg)"/>
   <rect x=".5" y=".5" width="149" height="27" rx="5.5" fill="none" stroke="#93c5fd" stroke-opacity=".24"/>
-  <g transform="translate(20 14)" fill="none" stroke="#93c5fd" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M8-8a8 8 0 1 1-7 12"/>
-    <path d="M1 4h7M1 4v-7"/>
-    <animateTransform attributeName="transform" type="rotate" from="0 20 14" to="-360 20 14" dur="5s" repeatCount="indefinite" additive="sum"/>
+  <g fill="none" stroke="#93c5fd" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M28 14a8 8 0 1 1-7-7.94">
+      <animate attributeName="stroke-dasharray" values="2 46;22 26;2 46" dur="2.8s" repeatCount="indefinite"/>
+    </path>
+    <path d="M21 6h7M21 6v7">
+      <animate attributeName="opacity" values=".45;1;.45" dur="2.8s" repeatCount="indefinite"/>
+    </path>
   </g>
   <text x="42" y="18" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700" fill="#fff">Backtest</text>
   <text x="102" y="18" font-family="Inter,Arial,sans-serif" font-size="12" fill="#bfdbfe">replay</text>
