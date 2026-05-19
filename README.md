@@ -4,12 +4,7 @@
 
 **Moteur cash & carry deterministe pour backtester, simuler en paper-live et executer une strategie de funding avec audit complet.**
 
-![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
-![Trading engine](https://img.shields.io/badge/Trading%20Engine-Tick%20Driven-0F766E)
-![Backtest](https://img.shields.io/badge/Mode-Backtest-1D4ED8)
-![Paper Live](https://img.shields.io/badge/Mode-Paper%20Live-16A34A)
-![Live](https://img.shields.io/badge/Mode-Live-DC2626)
-![Spec first](https://img.shields.io/badge/Doctrine-SPEC%20First-111827)
+![Funding Bot animated badges](assets/funding-bot-badges.svg)
 
 ---
 
