@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="186" height="28" viewBox="0 0 186 28" role="img" aria-labelledby="title desc">
+  <title id="title">Tick driven engine animated badge</title>
+  <desc id="desc">Animated README badge for the deterministic tick driven engine.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1"><stop offset="0%" stop-color="#20252e"/><stop offset="100%" stop-color="#114c4d"/></linearGradient>
+    <linearGradient id="pulse" x1="0" x2="1"><stop offset="0%" stop-color="#2dd4bf"/><stop offset="100%" stop-color="#a7f3d0"/></linearGradient>
+  </defs>
+  <rect width="186" height="28" rx="6" fill="url(#bg)"/>
+  <rect x=".5" y=".5" width="185" height="27" rx="5.5" fill="none" stroke="#5eead4" stroke-opacity=".28"/>
+  <g transform="translate(10 6)" fill="none" stroke="url(#pulse)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M1 9h5l3-6 5 14 4-8h7">
+      <animate attributeName="stroke-opacity" values=".35;1;.35" dur="2s" repeatCount="indefinite"/>
+    </path>
+    <circle cx="9" cy="3" r="2" fill="#2dd4bf" stroke="none">
+      <animate attributeName="cy" values="3;1.6;3" dur="2s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+  <text x="42" y="18" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700" fill="#fff">Trading Engine</text>
+  <text x="138" y="18" font-family="Inter,Arial,sans-serif" font-size="12" fill="#99f6e4">ticks</text>
+</svg>

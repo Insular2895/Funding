@@ -12,7 +12,7 @@
       <stop offset="0.55" stop-color="#22C55E"/>
       <stop offset="1" stop-color="#F59E0B"/>
     </linearGradient>
-    <linearGradient id="line" x1="180" y1="196" x2="1040" y2="196" gradientUnits="userSpaceOnUse">
+    <linearGradient id="line" x1="0" y1="0" x2="230" y2="0" gradientUnits="userSpaceOnUse">
       <stop stop-color="#0EA5A4" stop-opacity="0"/>
       <stop offset="0.18" stop-color="#0EA5A4"/>
       <stop offset="0.52" stop-color="#22C55E"/>
@@ -29,10 +29,11 @@
     <pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse">
       <path d="M 42 0 L 0 0 0 42" fill="none" stroke="#FFFFFF" stroke-opacity="0.035" stroke-width="1"/>
     </pattern>
+    <clipPath id="panelClip">
+      <rect x="0" y="0" width="328" height="248" rx="22"/>
+    </clipPath>
     <style>
       @keyframes pulse { 0%, 100% { opacity: .35; } 50% { opacity: .95; } }
-      @keyframes scan { 0% { transform: translateX(-120px); opacity: 0; } 18% { opacity: .9; } 82% { opacity: .9; } 100% { transform: translateX(1020px); opacity: 0; } }
-      .scan { animation: scan 5.5s ease-in-out infinite; }
       .pulse-a { animation: pulse 3.4s ease-in-out infinite; }
       .pulse-b { animation: pulse 3.4s ease-in-out infinite 1.1s; }
       .eyebrow { font: 700 16px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: 5px; }
@@ -70,12 +71,15 @@
     <text x="44" y="27" fill="#FEF3C7" class="chip">AUDIT READY</text>
   </g>
 
-  <g transform="translate(780 72)">
+  <g transform="translate(780 72)" clip-path="url(#panelClip)">
     <rect x="0" y="0" width="328" height="248" rx="22" fill="#0E1720" stroke="#233241"/>
     <rect x="24" y="24" width="280" height="38" rx="9" fill="#111D27"/>
     <text x="42" y="49" fill="#9FB2C2" class="mono">tick.ts = 2026-05-20T08:00Z</text>
     <path d="M48 102 H278" stroke="url(#line)" stroke-width="3" stroke-linecap="round"/>
-    <rect class="scan" x="48" y="94" width="46" height="18" rx="9" fill="#FFFFFF" fill-opacity="0.18"/>
+    <rect x="48" y="94" width="46" height="18" rx="9" fill="#FFFFFF" fill-opacity="0.18">
+      <animate attributeName="x" values="48;232;48" dur="4.4s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.1;0.55;0.1" dur="4.4s" repeatCount="indefinite"/>
+    </rect>
     <g transform="translate(48 134)">
       <rect width="70" height="30" rx="8" fill="#0EA5A4" fill-opacity="0.18"/>
       <text x="16" y="20" fill="#9FF3EA" class="mono">DATA</text>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="118" height="28" viewBox="0 0 118 28" role="img" aria-labelledby="title desc">
+  <title id="title">Live broker animated badge</title>
+  <desc id="desc">Animated README badge for live broker execution.</desc>
+  <defs><linearGradient id="bg" x1="0" x2="1"><stop offset="0%" stop-color="#20252e"/><stop offset="100%" stop-color="#7f1d1d"/></linearGradient></defs>
+  <rect width="118" height="28" rx="6" fill="url(#bg)"/>
+  <rect x=".5" y=".5" width="117" height="27" rx="5.5" fill="none" stroke="#fca5a5" stroke-opacity=".24"/>
+  <g transform="translate(15 5)">
+    <path d="M10 0 2 10h7l-2 8 9-11H9l1-7Z" fill="#fb7185">
+      <animate attributeName="opacity" values=".55;1;.55" dur="1.4s" repeatCount="indefinite"/>
+    </path>
+  </g>
+  <text x="42" y="18" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700" fill="#fff">Live</text>
+  <text x="74" y="18" font-family="Inter,Arial,sans-serif" font-size="12" fill="#fecdd3">broker</text>
+</svg>

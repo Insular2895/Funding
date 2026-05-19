@@ -1,10 +1,19 @@
-![Funding Bot banner](assets/funding-bot-banner.svg)
-
 # Funding Bot
 
-**Moteur cash & carry deterministe pour backtester, simuler en paper-live et executer une strategie de funding avec audit complet.**
+<p align="center">
+  <img alt="Funding Bot animated banner" src="assets/funding-bot-banner.svg" width="100%">
+</p>
 
-![Funding Bot animated badges](assets/funding-bot-badges.svg)
+<p align="center">
+  <img alt="Python 3.11+ animated logo" src="assets/logo-python-animated.svg" height="28">
+  <img alt="Tick driven engine animated logo" src="assets/logo-engine-animated.svg" height="28">
+  <img alt="Backtest replay animated logo" src="assets/logo-backtest-animated.svg" height="28">
+  <img alt="Paper live animated logo" src="assets/logo-paper-animated.svg" height="28">
+  <img alt="Live broker animated logo" src="assets/logo-live-animated.svg" height="28">
+  <img alt="SPEC first animated logo" src="assets/logo-spec-animated.svg" height="28">
+</p>
+
+**Moteur cash & carry deterministe pour backtester, simuler en paper-live et executer une strategie de funding avec audit complet.**
 
 ---
 

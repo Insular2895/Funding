@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="154" height="28" viewBox="0 0 154 28" role="img" aria-labelledby="title desc">
+  <title id="title">Paper live animated badge</title>
+  <desc id="desc">Animated README badge for paper live execution.</desc>
+  <defs><linearGradient id="bg" x1="0" x2="1"><stop offset="0%" stop-color="#20252e"/><stop offset="100%" stop-color="#166534"/></linearGradient></defs>
+  <rect width="154" height="28" rx="6" fill="url(#bg)"/>
+  <rect x=".5" y=".5" width="153" height="27" rx="5.5" fill="none" stroke="#86efac" stroke-opacity=".24"/>
+  <g transform="translate(11 7)">
+    <path d="M0 7 22 0 13 15 9 9 0 7Z" fill="#86efac" opacity=".9">
+      <animateTransform attributeName="transform" type="translate" values="0 0;1 -1;0 0" dur="2.6s" repeatCount="indefinite"/>
+    </path>
+    <path d="M9 9 22 0" stroke="#14532d" stroke-width="1.4"/>
+  </g>
+  <text x="42" y="18" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700" fill="#fff">Paper Live</text>
+  <text x="112" y="18" font-family="Inter,Arial,sans-serif" font-size="12" fill="#bbf7d0">sim</text>
+</svg>
