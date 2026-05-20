@@ -19,6 +19,14 @@
 
 Funding Bot est concu comme un moteur de decision vendable, reproductible et audit-ready. Le projet vise une strategie de carry / cash & carry sur contrats perpetuals, avec une contrainte centrale : **backtest, paper-live et live doivent partager exactement le meme pipeline metier**.
 
+La strategie v1 est maintenant figée côté contrat produit :
+
+```text
+Binance Spot long + Binance USD-M perpetual short
+```
+
+Le bot ne cherche pas a predire le prix. Il cherche a capter un funding positif net, uniquement si les couts, le slippage, le basis, la liquidite et le risque de marge laissent un edge conservateur.
+
 Seules trois implementations peuvent changer selon le mode :
 
 | Couche | Backtest | Paper-live | Live |
@@ -35,6 +43,7 @@ Tout le reste reste commun : features, scores, market filter, risk, decision, le
 |---|---|
 | [`SPEC.md`](SPEC.md) | Source de verite produit : invariants, contrats, logique de risque, observabilite, packaging client et regles de validation. |
 | [`ROADMAP.md`](ROADMAP.md) | Ordre d'execution : phases, livrables, workflow Git, definition of done et discipline de merge. |
+| [`docs/STRATEGY_CONTRACT_V1.md`](docs/STRATEGY_CONTRACT_V1.md) | Tracabilite des sources et recommandations ayant servi a figer le contrat cash & carry v1. |
 
 > Toute modification de comportement, d'interface ou de convention doit d'abord etre ecrite dans `SPEC.md`, puis seulement implementee.
 
@@ -48,6 +57,7 @@ Tout le reste reste commun : features, scores, market filter, risk, decision, le
 | **Cfg-only** | Aucun seuil cache dans le code metier. Les parametres viennent de la configuration et sont valides. |
 | **ReasonCodes stables** | Chaque `HOLD`, `SKIP`, entree, sortie ou kill switch doit etre explicable par un code stable. |
 | **Survie avant PnL** | Le produit optimise d'abord la robustesse, l'exposition, l'auditabilite et la capturabilite du funding. |
+| **Strategy v1 stricte** | Long spot + short perp uniquement, pas de funding negatif, pas de jambe seule volontaire. |
 
 ## Pipeline Cible
 
@@ -91,6 +101,8 @@ Funding/
 ├── SPEC.md
 ├── ROADMAP.md
 ├── README.md
+├── docs/
+│   └── STRATEGY_CONTRACT_V1.md
 ├── pyproject.toml
 ├── funding_bot_cli.py
 ├── funding_bot/
@@ -124,10 +136,10 @@ Funding/
 |---|---|---|
 | **-1** | Structure repo, workflow Git, discipline de merge | `main` stable, branches conventionnees, structure figee, merge rule acceptee. |
 | **0** | Skeleton + vertical slice | Premier pipeline end-to-end executable et teste. |
-| **1** | Donnees, domaine, configuration | Contrats de donnees, schema config, validation stricte. |
-| **2** | Features, scores, filtres | Calculs reproductibles, sans lookahead, couverts par tests. |
-| **3** | Risk, decision, ledger | Decisions deterministes, raison unique, audit complet. |
-| **4+** | Backtest, paper-live, live | Campagnes validees sur scope dataset explicite. |
+| **1** | Market safety verrouillee | Funding schedule, cfg-only, rule of gold, logs/replay stables. |
+| **2** | Execution + ledger | Paper broker, idempotence, recovery, kill switch, detection multi-leg. |
+| **3** | Strategy v1 paper | Long spot + short perp, edge net, exits, hedge/basis/margin guards. |
+| **4+** | Calibration, validation, live | Campagnes validees sur scope dataset explicite, walk-forward, Monte Carlo, paper-live. |
 
 ## Workflow Git
 

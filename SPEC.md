@@ -398,6 +398,210 @@ Phase 1 : aucune génération d’orders (pas d’opportunity / pas d’allocato
 
 - Respectent idempotence, logs, ledger.
 
+### 3.11 Strategy Contract v1 — cash & carry spot/perp
+
+Le contrat stratégique v1 est canonique. La traçabilité détaillée des sources et recommandations est conservée dans `docs/STRATEGY_CONTRACT_V1.md`.
+
+#### 3.11.1 Scope v1
+
+La stratégie v1 est strictement :
+
+- exchange cible : Binance ;
+- marchés : Binance Spot + Binance USDⓈ-M perpetual ;
+- construction : **long spot + short perpetual** ;
+- hedge cible : `hedge_ratio_target = 1.0` en notionnel USD ;
+- exploitation : uniquement du funding positif net ;
+- aucune stratégie funding négatif, cross-exchange, DEX/CEX, perp/perp ou short spot en v1.
+
+Un symbole est tradable uniquement si le spot et le perp correspondants sont disponibles, actifs, filtrés par les contraintes exchange, et reliés au même sous-jacent.
+
+#### 3.11.2 Convention funding
+
+Convention retenue :
+
+```text
+funding_rate > 0
+=> longs perpetual paient shorts perpetual
+=> long spot + short perp peut recevoir le funding
+
+funding_rate < 0
+=> shorts perpetual paient longs perpetual
+=> la position v1 paie le funding
+```
+
+Le bot n'ouvre jamais une position v1 uniquement parce que `funding_rate > 0`. L'ouverture exige un edge net attendu positif après coûts, pénalités et buffer.
+
+#### 3.11.3 Opportunity score v1
+
+Formule contractuelle :
+
+```text
+expected_funding_gross_usd =
+    abs(perp_notional_usd) * conservative_expected_funding_rate
+
+roundtrip_fees_usd =
+    spot_entry_fee_usd
+  + perp_entry_fee_usd
+  + perp_exit_fee_usd
+  + spot_exit_fee_usd
+
+roundtrip_slippage_usd =
+    spot_entry_slippage_usd
+  + perp_entry_slippage_usd
+  + perp_exit_slippage_usd
+  + spot_exit_slippage_usd
+
+risk_penalty_usd =
+    basis_risk_penalty_usd
+  + liquidity_penalty_usd
+  + volatility_penalty_usd
+  + funding_flip_penalty_usd
+
+expected_net_edge_usd =
+    expected_funding_gross_usd
+  - roundtrip_fees_usd
+  - roundtrip_slippage_usd
+  - risk_penalty_usd
+  - cfg.safety_buffer_usd
+```
+
+Entry autorisée uniquement si :
+
+```text
+expected_net_edge_usd >= cfg.min_expected_net_edge_usd
+expected_net_edge_bps >= cfg.min_expected_net_edge_bps
+```
+
+Le funding attendu doit être conservateur. Il ne doit pas être un simple `current_funding_rate` non haircuté.
+
+#### 3.11.4 Entry rules v1
+
+Une entrée v1 est autorisée seulement si toutes les conditions sont vraies :
+
+- `bot_state == RUNNING`
+- `market_mode == MARKET_OK`
+- `data_integrity == OK`
+- symbole dans l'univers tradable v1
+- spot et perp actifs côté exchange
+- funding schedule valide et non ambigu
+- hors fenêtre no-trade autour du funding event
+- edge net attendu supérieur aux seuils config
+- liquidité, spread et slippage estimés valides
+- margin buffer valide
+- aucun état dégradé existant
+- aucun cooldown actif
+
+Règle v1 :
+
+```text
+MARKET_DEFENSIVE => aucune nouvelle entrée
+MARKET_NO_TRADE  => aucune entrée, aucune augmentation
+```
+
+#### 3.11.5 Execution sequence v1
+
+Ouverture :
+
+```text
+1. BUY spot
+2. vérifier fill spot
+3. SELL/SHORT perp pour le notional exécuté
+4. vérifier hedge drift
+```
+
+Fermeture :
+
+```text
+1. CLOSE perp short
+2. vérifier fill perp
+3. SELL spot résiduel
+4. vérifier flat
+```
+
+Raison : une jambe `spot_only` temporaire est moins dangereuse qu'une jambe `perp_only`, car elle ne porte pas de risque de liquidation futures.
+
+Ordres v1 recommandés :
+
+```text
+LIMIT IOC avec prix agressif borné par slippage cap
+```
+
+Maker pur et market pur sont interdits tant qu'ils n'ont pas été validés explicitement par update du SPEC.
+
+#### 3.11.6 Partial fills et états dégradés
+
+Une position avec une seule jambe ou un mismatch matériel est un état dégradé :
+
+- `spot_only`
+- `perp_only`
+- `notional_mismatch`
+- `unknown_fill_state`
+- `unknown_order_state`
+
+Hard rule :
+
+```text
+état dégradé => repair_or_unwind immédiat
+état dégradé non résolu après cfg.max_leg_mismatch_duration_sec => STOPPING
+```
+
+Chaque transition doit être loguée avec ReasonCode stable.
+
+#### 3.11.7 Hedge drift
+
+Définition :
+
+```text
+hedge_ratio = abs(perp_notional_usd) / spot_notional_usd
+hedge_drift_pct =
+    abs(spot_notional_usd - abs(perp_notional_usd)) / target_notional_usd
+```
+
+Règles :
+
+```text
+hedge_drift_pct <= cfg.max_hedge_drift_warn_pct
+=> position saine
+
+hedge_drift_pct > cfg.max_hedge_drift_warn_pct
+=> rebalance/reduce selon cfg
+
+hedge_drift_pct > cfg.max_hedge_drift_hard_pct
+=> CLOSE ou repair immédiat
+```
+
+#### 3.11.8 Exit rules v1
+
+Priorité des exits :
+
+1. kill switch / drawdown / état critique ;
+2. margin ou liquidation distance insuffisante ;
+3. leg mismatch ou état order/fill inconnu trop longtemps ;
+4. data hard fail ;
+5. funding négatif hard ;
+6. funding négatif persistant ;
+7. edge net devenu négatif ;
+8. basis drift extrême ;
+9. `MARKET_NO_TRADE` sévère ;
+10. timeout / anti-zombie ;
+11. risk_off manuel selon policy.
+
+Les exits de sécurité ignorent le min-hold économique. Les exits économiques respectent le min-hold sauf edge net négatif persistant ou funding négatif hard.
+
+#### 3.11.9 Validation v1
+
+Une configuration v1 ne peut pas devenir candidate prod sans :
+
+- backtests multi-années et multi-actifs ;
+- walk-forward ;
+- split temporel out-of-sample ;
+- stress fees/slippage/funding/missing data ;
+- Monte Carlo par trades et par blocs temporels ;
+- pass/fail automatique ;
+- paper-live 48h sans crash, sans doublon, sans incohérence state.
+
+Un backtest flatteur seul ne valide jamais la stratégie.
+
   
 
 ---
@@ -1577,6 +1781,30 @@ Ordre strict, figé :
 
 - `volume_min_percentile`
 
+**Strategy Contract v1**
+
+- `strategy.version`: `"cash_carry_spot_perp_v1"`
+- `strategy.exchange_scope`: `"binance_only"`
+- `strategy.spot_connector`: `"binance_spot"`
+- `strategy.perp_connector`: `"binance_usdm"`
+- `strategy.allowed_construction`: `"long_spot_short_perp"`
+- `strategy.hedge_ratio_target`: `1.0`
+- `strategy.max_hedge_drift_warn_pct`
+- `strategy.max_hedge_drift_hard_pct`
+
+**Funding economics v1**
+
+- `funding.require_positive_expected_funding`: `true`
+- `funding.funding_haircut`
+- `funding.min_expected_net_edge_usd`
+- `funding.min_expected_net_edge_bps`
+- `funding.funding_negative_hard_threshold`
+- `funding.max_negative_funding_cycles`
+- `funding.max_negative_edge_cycles`
+- `funding.funding_event_no_trade_before_sec`
+- `funding.funding_event_no_trade_after_sec`
+- `funding.min_entry_lead_time_before_funding_sec`
+
   
 
 **Risk hard limits**
@@ -1593,6 +1821,16 @@ Ordre strict, figé :
 
 - `max_positions`
 
+- `min_liquidation_distance_pct`
+
+- `max_symbol_notional_usd`
+
+- `max_total_notional_usd`
+
+- `max_symbol_equity_pct`
+
+- `max_total_equity_pct`
+
   
 
 **Execution**
@@ -1603,17 +1841,36 @@ Ordre strict, figé :
 
 - `slippage_model` (fixe / proportionnel)
 
+- `order_policy`: `"limit_ioc_with_slippage_cap"` en v1
+
+- `open_sequence`: `["spot_buy", "perp_short"]`
+
+- `close_sequence`: `["perp_close", "spot_sell"]`
+
+- `max_leg_mismatch_duration_sec`
+
+- `max_unknown_order_state_sec`
+
 - `idempotence_bucket_sec`
 
 - `retry_policy` (`max_attempts`, `backoff`, `jitter`)
+
+**Universe v1**
+
+- `universe.require_spot_and_perp`: `true`
+- `universe.min_history_days`
+- `universe.max_spread_bps`
+- `universe.max_slippage_bps`
+- `universe.min_volume_usd`
+- `universe.allow_new_listings`: `false` en v1
 
 ---
 
   
 
-# 9) Multi-paires, rotation et min-hold économique**
+# 9) Multi-paires, rotation et min-hold économique
 
-### 9.1 Paramètres figés (config)**
+### 9.1 Paramètres figés (config)
 
 #### **Universe & rotation**
 
@@ -1790,6 +2047,10 @@ Features :
 
 - margin_ratio (si dispo)
 
+- liquidation_distance_pct (si broker live le fournit ou si calculable)
+
+- hedge_drift_pct (Strategy Contract v1)
+
   
 
 Hard rules :
@@ -1797,6 +2058,10 @@ Hard rules :
   
 
 - margin_ratio < cfg.margin_ratio_min -> BotState STOPPING (close all best effort)
+
+- liquidation_distance_pct < cfg.min_liquidation_distance_pct -> BotState STOPPING ou CLOSE selon cfg
+
+- hedge_drift_pct > cfg.max_hedge_drift_hard_pct -> repair_or_unwind immédiat
 
 - basis extrême contre la position -> RISK_OFF ou réduction/close selon cfg
 
@@ -1807,6 +2072,10 @@ Paramètres :
   
 
 - margin_ratio_min
+
+- min_liquidation_distance_pct
+
+- max_hedge_drift_warn_pct / max_hedge_drift_hard_pct
 
 - basis_extreme_percentile / basis_extreme_z
 
@@ -3342,6 +3611,10 @@ project-root/
 
 - ROADMAP.md
 
+- docs/
+
+- STRATEGY_CONTRACT_V1.md
+
 - .env.example
 
 - funding_bot_cli.py
@@ -3522,19 +3795,27 @@ Phase 2
 
 - ledger sqlite + paper broker + idempotence + recovery + kill switch + commandes opérateur terminal + tests intégration
 
+- préparation multi-leg v1 : `leg`, `venue`, `linked_intent_id`, détection `spot_only/perp_only/notional_mismatch`
+
   
 
 Phase 3
 
   
 
-- opportunity + allocator multi-paires + rotation rules
+- Strategy Contract v1 implémenté : long spot + short USDⓈ-M perp, funding positif net uniquement
+
+- opportunity edge net complet : funding conservateur - fees - slippage - risk penalties - safety buffer
+
+- allocator multi-paires + rotation rules
 
 - min-hold économique (min cycles + break-even)
 
-- crash flag au minimum + exits
+- exits v1 : funding négatif, edge decay, basis/margin/hedge drift, crash/market risk
 
 - trades paper cohérents
+
+- partial fills / jambe seule détectés, audités et repair/unwind
 
   
 

@@ -146,7 +146,7 @@ La structure du repo doit être créée **avant toute logique métier** :
 
   
 
-`project-root/ ├─ SPEC.md ├─ ROADMAP.md ├─ README.md ├─ pyproject.toml ├─ funding_bot_cli.py ├─ funding_bot/ │ ├─ config/ │ ├─ domain/ │ ├─ data/ │ ├─ features/ │ ├─ scores/ │ ├─ strategy/ │ ├─ risk/ │ ├─ execution/ │ ├─ runners/ │ ├─ observability/ │ └─ state/ ├─ tests/ │ ├─ unit/ │ ├─ integration/ │ └─ e2e/ ├─ runs/ │ ├─ backtests/ │ ├─ reports/ │ ├─ logs/ │ └─ control/ ├─ docker/ └─ infra/`
+`project-root/ ├─ SPEC.md ├─ ROADMAP.md ├─ README.md ├─ docs/ │ └─ STRATEGY_CONTRACT_V1.md ├─ pyproject.toml ├─ funding_bot_cli.py ├─ funding_bot/ │ ├─ config/ │ ├─ domain/ │ ├─ data/ │ ├─ features/ │ ├─ scores/ │ ├─ strategy/ │ ├─ risk/ │ ├─ execution/ │ ├─ runners/ │ ├─ observability/ │ └─ state/ ├─ tests/ │ ├─ unit/ │ ├─ integration/ │ └─ e2e/ ├─ runs/ │ ├─ backtests/ │ ├─ reports/ │ ├─ logs/ │ └─ control/ ├─ docker/ └─ infra/`
 
   
 
@@ -751,6 +751,8 @@ Tests unitaires :
 
 - **Recovery** (restart-safe prouvé)
 
+- **Préparation multi-leg Strategy v1** : intents/orders/fills portent `leg`, `symbol`, `venue`, `client_order_id`, et permettent de détecter une jambe seule
+
 - **Kill switch drawdown** (STOPPING → STOPPED)
 
 - **Commandes opérateur terminal** : `risk_off / stop / pause_entries / resume` + persistance + audit
@@ -803,6 +805,20 @@ Tests unitaires :
 
 - `order_intents`, `order_acks`, `fills`, `control_flags`, `run_meta`
 
+- Chaque record execution doit pouvoir porter :
+
+- `strategy_version`
+
+- `leg` (`SPOT` | `PERP` | `OPS`)
+
+- `venue`
+
+- `symbol`
+
+- `client_order_id`
+
+- `linked_intent_id` (pour relier les deux jambes d’un trade v1)
+
   
 
 #### P2.2 Paper broker (simulation déterministe)
@@ -848,7 +864,7 @@ Tests unitaires :
   
   
 
-P#### P2.4 Idempotence (non négociable)
+#### P2.4 Idempotence (non négociable)
 
   
 
@@ -959,6 +975,32 @@ Tests d’intégration :
 
 - Pas d’exigence d’achat réel en Phase 2 (juste plumbing + idempotence + logs)
 
+#### P2.9 Leg mismatch detector (pré-requis Strategy v1)
+
+- Détecte les états dégradés :
+
+- `spot_only`
+
+- `perp_only`
+
+- `notional_mismatch`
+
+- `unknown_fill_state`
+
+- `unknown_order_state`
+
+- Produit une décision technique `repair_or_unwind_required`
+
+- Tests d’intégration obligatoires :
+
+- fill spot sans fill perp => état dégradé détecté
+
+- fill perp sans fill spot => état dégradé détecté
+
+- mismatch notionnel > seuil cfg => état dégradé détecté
+
+- état inconnu au-delà de `cfg.max_unknown_order_state_sec` => STOPPING ou unwind selon policy
+
   
 
 ---
@@ -972,6 +1014,8 @@ Tests d’intégration :
 - **Idempotence** : double décision OPEN (même bucket) -> **1 seul** ordre exécuté
 
 - **Recovery** : crash intent/ack -> restart -> **pas de double ordre**, état cohérent
+
+- **Leg mismatch** : jambe seule ou état inconnu -> détecté, logué, repair/unwind déclenché
 
 - **Kill switch** : dd breach -> STOPPING -> STOPPED (cancel/close best effort)
 
@@ -993,6 +1037,8 @@ Tests d’intégration :
 
 - recovery restart prouvé (test crash intent/ack)
 
+- états dégradés multi-leg prouvés (spot_only/perp_only/notional_mismatch)
+
 - kill switch prouvé (test dd -> STOPPING -> STOPPED)
 
 - commandes opérateur persistées + auditées (test)
@@ -1013,23 +1059,57 @@ Tests d’intégration :
 
 - **OPEN / CLOSE / ROTATE en paper** (end-to-end : orders → acks/fills → PortfolioState)
 
-- **Opportunity** carry / cash&carry minimale, déterministe, testable
+- **Strategy Contract v1 implémenté** : Binance Spot + USDⓈ-M perp, long spot + short perp, hedge ratio 1.0
 
-- **Allocator multi-paires top-K** + rotation contrôlée (pas de churn)
+- **Opportunity** carry / cash&carry nette, déterministe, testable, conforme SPEC 3.11
 
 - **Min-hold économique prouvé** (MinCyclesGate + BreakevenGate)
 
-- **Exits** (normalization / timeout / market risk)
+- **Exits v1** (funding négatif, edge net négatif, basis/margin/hedge drift, timeout, market risk)
 
 - **Crash regime flag** (désactive entrées, exits autorisés)
 
-- **Drift / basis guard** (si spot dispo) sinon **stub**
+- **Drift / basis / hedge guard** obligatoire (spot requis en Strategy v1)
 
 - **Policy “laisser finir sans ré-enchaîner”** (RISK_OFF / exits_only)
 
   
 
 ### Ordre exact (bloquant)
+
+#### P3.0 Strategy Contract v1 binding
+
+- Implémenter `strategy.version = "cash_carry_spot_perp_v1"`
+
+- Scope v1 :
+
+- `exchange_scope="binance_only"`
+
+- `spot_connector="binance_spot"`
+
+- `perp_connector="binance_usdm"`
+
+- `allowed_construction="long_spot_short_perp"`
+
+- Interdits :
+
+- pas de short spot
+
+- pas de perp long pour funding négatif
+
+- pas de cross-exchange
+
+- pas de symbole sans spot + perp tradables
+
+- Tests unitaires :
+
+- symbole sans spot => `NO_TRADE`
+
+- symbole sans perp => `NO_TRADE`
+
+- funding négatif seul => aucune entrée v1
+
+- `MARKET_DEFENSIVE` => aucune nouvelle entrée v1
 
   
 
@@ -1039,9 +1119,25 @@ Tests d’intégration :
 
 - `strategy/opportunity.py` (ou module équivalent) :
 
-- signal carry **net** : `funding - fees - slippage` (déterministe)
+- signal carry **net** conforme SPEC 3.11 :
+
+- `expected_funding_gross_usd`
+
+- `roundtrip_fees_usd`
+
+- `roundtrip_slippage_usd`
+
+- `risk_penalty_usd`
+
+- `expected_net_edge_usd`
+
+- `expected_net_edge_bps`
+
+- funding attendu conservateur (`funding_haircut`, EWMA/median/predicted rate selon data dispo)
 
 - **interdit** si `assessment.market_mode == MARKET_NO_TRADE`
+
+- **interdit** si `assessment.market_mode == MARKET_DEFENSIVE` en v1
 
 - retourne une intention simple : `OPEN / CLOSE / ROTATE / NONE`
 
@@ -1049,17 +1145,23 @@ Tests d’intégration :
 
 - `MARKET_NO_TRADE => aucun signal exploitable / NONE`
 
+- `MARKET_DEFENSIVE => aucun OPEN`
+
+- funding positif gross mais edge net < seuil => `NONE`
+
+- funding négatif => `NONE` ou `CLOSE` si position existante selon exit rules
+
 - signal stable sur inputs figés
 
   
 
-#### P3.2 Allocator multi-paires (TargetPortfolio top-K)
-
-  
+#### P3.2 Allocator v1 (TargetPortfolio top-K conservateur)
 
 - `strategy/allocator.py` :
 
-- produit `TargetPortfolio` top-K
+- produit `TargetPortfolio` top-K à partir des opportunités v1 valides
+
+- v1 démarre avec un univers restreint (BTC/ETH recommandé, SOL seulement après validation)
 
 - paramètres cfg-only :
 
@@ -1071,7 +1173,11 @@ Tests d’intégration :
 
 - `cooldown_after_rotation_min`
 
-- respecte la cadence (rebalance) + seuil (rotation_threshold) + cooldown
+- `max_symbol_notional_usd`
+
+- `max_total_notional_usd`
+
+- respecte cadence + seuil + cooldown + caps
 
 - Tests unitaires :
 
@@ -1080,6 +1186,8 @@ Tests d’intégration :
 - rotation bloquée si delta < threshold
 
 - cooldown bloque une rotation trop tôt
+
+- cap symbol/total bloque ou réduit correctement
 
   
 
@@ -1128,17 +1236,33 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
 - compare `portfolio.positions` vs `TargetPortfolio`
 
-- émet `OrderRequest` OPEN/CLOSE/ROTATE
+- émet des intents multi-leg v1 :
+
+- OPEN = `spot_buy` puis `perp_short`
+
+- CLOSE = `perp_close` puis `spot_sell`
+
+- ROTATE = close source + open cible, jamais jambe nue volontaire
 
 - respecte caps cfg-only : `max_exposure / max_leverage / max_positions`
 
 - applique reduce_only si nécessaire sur CLOSE
+
+- respecte `LIMIT IOC with slippage cap` en v1
+
+- vérifie exchange filters avant émission d’ordre
 
 - Tests unitaires :
 
 - diff simple (0→1 position, 1→0, A→B) produit les bons ordres
 
 - caps bloquent/limitent correctement
+
+- OPEN génère les jambes dans le bon ordre
+
+- CLOSE génère les jambes dans le bon ordre
+
+- leg mismatch déclenche repair/unwind
 
   
   
@@ -1147,7 +1271,21 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-- `exit_normalization` (retour à la normale des signaux)
+- `exit_funding_negative_hard`
+
+- `exit_funding_negative_persistent`
+
+- `exit_net_edge_decay`
+
+- `exit_basis_hard`
+
+- `exit_hedge_drift_hard`
+
+- `exit_margin_guard`
+
+- `exit_leg_mismatch`
+
+- `exit_normalization` (retour à la normale des signaux, exit économique uniquement)
 
 - `exit_timeout` (anti-zombie)
 
@@ -1158,6 +1296,10 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 - chaque exit se déclenche sur condition figée
 
 - un exit produit CLOSE (paper) et met à jour PortfolioState
+
+- exits de sécurité ignorent min-hold
+
+- exits économiques respectent min-hold sauf edge net négatif persistant
 
   
   
@@ -1188,25 +1330,29 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
   
   
 
-#### P3.7 Drift / basis guard (si spot dispo, sinon stub)
+#### P3.7 Drift / basis / hedge guard (Strategy v1)
 
   
 
-- Si spot dispo :
+- Spot requis en Strategy v1 :
 
-- features : `basis`, `basis_percentile` et/ou `basis_z_ewma`
+- features : `basis`, `basis_percentile` et/ou `basis_z_ewma`, `hedge_drift_pct`, `liquidation_distance_pct` si dispo
 
 - action selon cfg : `risk_off / reduce / stop`
 
-- Sinon :
+- Si spot indisponible :
 
-- stub explicite (capability missing) + reason `DATA_CAPABILITY_MISSING`
+- symbole non tradable v1 + reason `DATA_CAPABILITY_MISSING`
 
 - Tests unitaires :
 
-- spot absent → stub + reason
+- spot absent → `NO_TRADE` + reason
 
-- spot présent → guard déclenche l’action attendue
+- hedge drift warn/hard déclenche l’action attendue
+
+- basis hard déclenche l’action attendue
+
+- liquidation distance trop faible déclenche CLOSE/STOPPING
 
   
 
@@ -1220,11 +1366,17 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
 - Multi-paires stable : pas de rotation “h24” (rebalance + threshold + cooldown effectifs)
 
+- Strategy Contract v1 respecté : long spot + short perp, aucun funding négatif exploité, aucun spot/perp manquant tradé
+
 - Gates économiques prouvés (MinCycles + Breakeven) par tests
 
 - Trades paper cohérents (orders→fills→PortfolioState)
 
+- Partial fills / leg mismatch prouvés et audités
+
 - Aucun trade/entrée quand `MARKET_NO_TRADE`
+
+- Aucun OPEN quand `MARKET_DEFENSIVE` en v1
 
 - Logs lisibles : décisions + raisons + ordres + fills + effets sur portfolio
 
@@ -1609,7 +1761,7 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-## ## 7) Phase 6 — Live runner + paper-live + Telegram + BNB manager (passage réel sans changer le core)
+## 7) Phase 6 — Live runner + paper-live + Telegram + BNB manager (passage réel sans changer le core)
 
   
 
