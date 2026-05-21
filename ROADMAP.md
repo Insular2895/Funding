@@ -146,7 +146,7 @@ La structure du repo doit être créée **avant toute logique métier** :
 
   
 
-`project-root/ ├─ SPEC.md ├─ ROADMAP.md ├─ README.md ├─ docs/ │ ├─ STRATEGY_CONTRACT_V1.md │ ├─ VISION.md │ └─ FEATURES.md ├─ pyproject.toml ├─ funding_bot_cli.py ├─ funding_bot/ │ ├─ config/ │ ├─ domain/ │ ├─ data/ │ ├─ features/ │ ├─ scores/ │ ├─ strategy/ │ ├─ risk/ │ ├─ execution/ │ ├─ runners/ │ ├─ observability/ │ └─ state/ ├─ tests/ │ ├─ unit/ │ ├─ integration/ │ └─ e2e/ ├─ runs/ │ ├─ backtests/ │ ├─ reports/ │ ├─ logs/ │ └─ control/ ├─ docker/ └─ infra/`
+`project-root/ ├─ SPEC.md ├─ ROADMAP.md ├─ README.md ├─ .gitignore ├─ .env.example ├─ docs/ │ ├─ STRATEGY_CONTRACT_V1.md │ ├─ DEPLOYMENT_CONTRACT.md │ ├─ VISION.md │ └─ FEATURES.md ├─ pyproject.toml ├─ funding_bot_cli.py ├─ funding_bot/ │ ├─ config/ │ ├─ domain/ │ ├─ data/ │ ├─ features/ │ ├─ scores/ │ ├─ strategy/ │ ├─ risk/ │ ├─ execution/ │ ├─ runners/ │ ├─ observability/ │ └─ state/ ├─ tests/ │ ├─ unit/ │ ├─ integration/ │ └─ e2e/ ├─ runs/ │ ├─ backtests/ │ ├─ reports/ │ ├─ logs/ │ └─ control/ ├─ docker/ └─ infra/`
 
   
 
@@ -1957,193 +1957,179 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-## 8) Déploiement & distribution client (produit vendable)
+## 8) Déploiement, distribution client & production readiness
 
-  
+Contrat détaillé : [`docs/DEPLOYMENT_CONTRACT.md`](docs/DEPLOYMENT_CONTRACT.md)
 
 ### Livrables
 
-  
-
-- Image Docker **versionnée** (build reproductible)
-
-- Export **tar.zst** (code non livré)
-
-- Doc install **1 commande** (procédure client)
-
-- **Licence + révocation** (activate/heartbeat/revoke) avec fingerprint + limite d’activation
-
-- **Délivrance post-paiement** (BTCPay → licence → lien expirable/email)
-
-- Runbook support : pilotage terminal + Telegram + safe shutdown
-
-  
+- Image Docker **versionnée** et reproductible.
+- Export **tar.zst** offline, code source non livré.
+- Installer client **1 commande**.
+- `.env.example` complet.
+- Licence online + anti-partage + révocation.
+- Délivrance post-paiement : BTCPay -> order -> licence -> lien/email.
+- Staging et prod séparés.
+- CI GitHub Actions : lint, format, typecheck, tests, build, Docker smoke.
+- Security gates : secret scan, dependency scan, code scan, Docker scan.
+- Supabase : migrations, seed, RLS, backups, restore drill.
+- Workers séparés : API licence, webhook paiement, delivery, ops cron.
+- Monitoring : Sentry/logs/uptime/alertes.
+- Rollback documenté et testé sur staging.
 
 ---
-
-  
 
 ### Ordre exact (bloquant)
 
-  
+#### D8.1 GitHub & CI gates
 
-#### D8.1 Dockerisation (runtime vendable)
-
-  
-
-- `Dockerfile` (build reproductible)
-
-- `docker-compose.yml` (runtime client)
-
-- `.env.example` (secrets jamais en dur)
-
-- Volumes persistants :
-
-- `runs/` (logs, replay, reports)
-
-- `ledger/` (SQLite)
-
-_(objectif : reboot-safe + audit conservé)_
-
-  
+- Branches : `main`, `feature/*`, `fix/*`, `experiment/*`.
+- Commits atomiques, release taguée.
+- GitHub Actions :
+  - lint ;
+  - format check ;
+  - typecheck ;
+  - unit tests ;
+  - integration tests critiques ;
+  - build package ;
+  - build Docker ;
+  - Docker smoke test.
+- `.env.example` vérifié contre les variables obligatoires.
 
 ---
 
-  
+#### D8.2 Security gates
 
-#### D8.2 Export distribution (code non livré)
+- Secret scanning GitHub + scan local avant push.
+- Dependabot alerts/security updates.
+- CodeQL ou équivalent.
+- Docker Scout ou Trivy sur image finale.
+- `GITHUB_TOKEN` en permission minimale.
+- Actions tierces pinées ou explicitement contrôlées.
+- Aucun secret dans repo, logs, artefacts ou archives.
 
-  
+---
+
+#### D8.3 Dockerisation (runtime vendable)
+
+- `Dockerfile` prod multi-stage.
+- Process non-root.
+- Healthcheck.
+- `docker-compose.yml` local/client.
+- Volumes persistants :
+  - `runs/` (logs, replay, reports)
+  - `ledger/` (SQLite)
+
+Objectif : reboot-safe + audit conservé.
+
+---
+
+#### D8.4 Export distribution (code non livré)
 
 - Build/tag :
-
-- `docker build -t funding-bot:VERSION .`
-
+  - `docker build -t funding-bot:VERSION .`
 - Export :
-
-- `docker save funding-bot:VERSION | zstd -19 -o funding-bot-VERSION.tar.zst`
-
+  - `docker save funding-bot:VERSION | zstd -19 -o funding-bot-VERSION.tar.zst`
 - Install client :
-
-- `zstd -d funding-bot-VERSION.tar.zst -c | docker load`
-
-- `docker compose up -d`
-
-- Doc “1 commande” :
-
-- fournir une commande wrapper + explication courte (pré-requis Docker + où mettre `.env` + où mettre config)
-
-  
+  - `chmod +x install.sh && ./install.sh`
+- `install.sh` demande :
+  - `LICENSE_KEY`
+  - `BINANCE_API_KEY`
+  - `BINANCE_API_SECRET`
+  - Telegram optionnel
+- `install.sh` génère `INSTANCE_ID`, écrit `.env`, lance `docker compose up -d`.
 
 ---
 
-  
+#### D8.5 Supabase DB
 
-#### D8.3 Licence service (infra minimale, contrat)
+- Migrations sous `infra/supabase/migrations/`.
+- Seed minimal sans secret.
+- Tables minimum :
+  - `licenses`
+  - `orders`
+  - `audit_events` recommandé avant prod.
+- `orders.btcpay_invoice_id` unique pour idempotence.
+- RLS activée sur tables exposées.
+- `service_role` uniquement serveur.
+- Backups documentés.
+- Restore drill validé avant prod.
+- PITR recommandé si la perte maximale acceptable est inférieure à 24h.
 
-  
+---
 
+#### D8.6 Licence service + paiement
+
+- Service FastAPI sur Render ou équivalent.
 - Endpoints minimum :
-
-- `POST /license/activate`
-
-- `POST /license/heartbeat`
-
-- `POST /license/revoke`
-
-- Règles :
-
-- licence liée à un **fingerprint machine/instance**
-
-- **limite d’activation** (ex : 1 instance)
-
-- révocation à distance
-
-- Comportement bot :
-
-- licence invalide/révoquée → `BotState -> RISK_OFF`
-
-- entrées interdites, closes autorisés (best effort)
-
-- log reason `KILL_LICENSE_INVALID`
-
-- Stack (référence, non bloquante) :
-
-- FastAPI + Postgres managé (Render/Supabase ou équivalent)
-
-  
+  - `POST /v1/verify`
+  - `POST /v1/order/create`
+  - `GET /v1/order/status`
+  - `POST /v1/btcpay/webhook`
+- Statuts licence :
+  - `ok`
+  - `ok_admin`
+  - `revoked`
+  - `expired`
+  - `overused`
+  - `not_found`
+- Réaction bot :
+  - `ok` / `ok_admin` -> continue
+  - unreachable dans grace -> stop nouvelles entrées
+  - unreachable hors grace -> stop
+  - KO licence -> `RISK_OFF`, close best effort, stop
 
 ---
 
-  
+#### D8.7 Workers séparés
 
-#### D8.4 Paiement + délivrance automatique
+- `license-api` : verify/order status/health.
+- `payment-webhook` : BTCPay + idempotence.
+- `delivery-worker` : email + lien expirable + licence.
+- `ops-cron` : expirations, audits, backup checks.
 
-  
-
-- Flow :
-
-- BTCPay webhook → backend
-
-- backend :
-
-- crée licence + associe email + SKU
-
-- délivre lien de téléchargement **expirable** (ou envoi email direct)
-
-- Landing (référence) :
-
-- page simple (collecte email + page merci)
-
-_(Wix possible, mais c’est un détail d’implémentation, pas un invariant)_
-
-  
+Le `/v1/verify` ne doit jamais dépendre d’un email lent ou d’un webhook bloqué.
 
 ---
 
-  
+#### D8.8 Environnements
 
-#### D8.5 Environnements + support client
-
-  
-
-- **Staging** :
-
-- paper 24/7 + alerting + mêmes composants que prod
-
-- **Prod** :
-
-- live, paramètres verrouillés (hard limits)
-
-- README client + runbook :
-
-- commandes terminal (`risk_off/stop/pause_entries/resume`)
-
-- commandes Telegram (si activé)
-
-- procédure “safe shutdown” + recovery attendu
-
-  
+- **Local** : docker-compose, `.env`, replay/paper.
+- **Staging** : même topologie que prod, paper 24/7, alerting actif.
+- **Prod** : sous-compte Binance dédié, clés séparées, paramètres verrouillés.
+- Passage live :
+  - `MODE=paper` par défaut ;
+  - `PAPER_MIN_SECONDS=172800` ;
+  - confirmation explicite `Switch to LIVE? (y/N)`.
 
 ---
 
-  
+#### D8.9 Monitoring, backups & rollback
+
+- Sentry FastAPI.
+- Logs structurés.
+- Endpoint `/health`.
+- Uptime monitor.
+- Alertes Telegram/email.
+- Backup Supabase + procédure restore.
+- Rollback Render documenté.
+- Rollback image client via `CURRENT_DOWNLOAD_VERSION`.
+- Migrations DB forward-only, correction explicite si incident.
+
+---
 
 ### Definition of Done (Déploiement)
 
-  
-
-- Procédure d’installation documentée (README client) + fonctionne “1 commande”
-
-- Image versionnée + export tar.zst installable offline
-
-- Licence invalidation force **RISK_OFF** (preuve logs + comportement)
-
-- Révocation prouvée (remote revoke → effet sur instance)
-
-- Délivrance post-paiement prouvée (webhook → licence → lien/email)
-
-- Pilotage opérateur (terminal + Telegram si activé) validé
+- Installation client “1 commande” prouvée.
+- Image versionnée + export tar.zst installable offline.
+- CI verte : lint, typecheck, tests, build, Docker smoke.
+- Secret scan, dependency scan, code scan et Docker scan passés.
+- Migrations, seed, RLS et `.env.example` validés.
+- Staging 24/7 paper avec alertes.
+- Licence invalidée -> `RISK_OFF` -> close best effort -> stop.
+- Paiement prouvé : webhook -> order fulfilled -> licence -> lien/email.
+- Backup + restore drill documentés.
+- Rollback testé sur staging.
 
   
 
@@ -2162,6 +2148,14 @@ Toujours fournir :
 - `SPEC.md`
 
 - `ROADMAP.md`
+
+- `docs/STRATEGY_CONTRACT_V1.md`
+
+- `docs/DEPLOYMENT_CONTRACT.md`
+
+- `docs/VISION.md`
+
+- `docs/FEATURES.md`
 
 - ZIP/repo à l’instant T
 

@@ -6,7 +6,7 @@
 
   
 
-Ce fichier est le document canonique. Il définit la direction produit, les invariants non négociables, les contrats, les conventions figées, la définition de “Done” par phase, et le déploiement client (Docker + tar.zst + licence + commandes opérateur).
+Ce fichier est le document canonique. Il définit la direction produit, les invariants non négociables, les contrats, les conventions figées, la définition de “Done” par phase, le déploiement client et la readiness production.
 
   
 
@@ -3611,9 +3611,13 @@ project-root/
 
 - ROADMAP.md
 
+- .gitignore
+
 - docs/
 
 - STRATEGY_CONTRACT_V1.md
+
+- DEPLOYMENT_CONTRACT.md
 
 - VISION.md
 
@@ -3665,107 +3669,209 @@ project-root/
 
   
 
-## 19) Déploiement & distribution client (Docker + tar.zst + licence)
+## 19) Déploiement, distribution client & readiness production
 
-  
+Voir aussi : [`docs/DEPLOYMENT_CONTRACT.md`](docs/DEPLOYMENT_CONTRACT.md)
 
-### 19 Objectifs produit vendable :
+### 19.0 Décision de design
 
-- Installation simple (1 commande)
+Le déploiement retenu est un **hybride** :
 
-- Code non livré (Docker image / archive tar.zst)
+- le bloc produit vendable reste la base : Docker / `.tar.zst`, licence online, anti-partage, révocation, BTCPay, livraison automatique ;
+- le bloc production readiness devient obligatoire : GitHub propre, CI, scans sécurité, migrations DB, workers séparés, staging/prod, monitoring, backups et rollback.
 
-- Anti-partage réel (licence liée à machine/instance)
+Conclusion : l’option “produit vendable minimal” seule est insuffisante pour du vrai argent. L’option “CI/security/ops” seule ne vend pas le produit. Il faut les deux.
 
-- Révocation à distance
+### 19.1 Objectifs produit vendable
 
-- Délivrance automatique après paiement
+- Installation client simple : `chmod +x install.sh && ./install.sh`.
+- Code source non livré au client : image Docker versionnée ou archive `funding-bot-VERSION.tar.zst`.
+- Anti-partage réel : licence liée à `INSTANCE_ID`, cooldown de remplacement, révocation distante.
+- Délivrance automatique après paiement confirmé.
+- Passage live impossible sans paper minimum 48h et confirmation explicite.
 
-  
+### 19.2 Discipline GitHub
 
-### 19.1 Packaging binaire (côté client)
+- `main` = stable, démontrable, vendable.
+- branches `feature/*`, `fix/*`, `experiment/*`.
+- commits atomiques, message clair, pas de secrets dans l’historique.
+- `README.md`, `SPEC.md`, `ROADMAP.md`, `.env.example` et runbooks doivent rester à jour avant merge.
+- chaque release vendable porte un tag Git et une version Docker identique.
 
-- Livrer une image Docker (ou un export) :
+### 19.3 GitHub Actions obligatoires
 
-- `docker save funding-bot:VERSION | zstd -19 -o funding-bot-VERSION.tar.zst`
+Avant merge/release :
 
-- Le client installe via :
+- lint ;
+- format check ;
+- typecheck ;
+- tests unitaires ;
+- tests intégration critiques ;
+- build package ;
+- build Docker ;
+- smoke test Docker ;
+- vérification que `.env.example` couvre les variables obligatoires.
 
-- `zstd -d funding-bot-VERSION.tar.zst -c | docker load`
+Un échec CI bloque la release.
 
-- `docker compose up -d`
+### 19.4 Sécurité supply-chain
 
-  
+Gates minimum :
 
-Aucun code source côté client.
+- secret scan activé côté GitHub + vérification locale avant push ;
+- Dependabot alerts/security updates ;
+- CodeQL ou équivalent pour code scanning ;
+- scan image Docker via Docker Scout ou Trivy ;
+- dépendances pinées ou bornées ;
+- permissions GitHub Actions minimales (`GITHUB_TOKEN` en read par défaut, élévation job par job) ;
+- aucune clé Binance, Supabase, BTCPay, Telegram ou licence dans le repo, les logs CI ou les artefacts.
 
-  
+### 19.5 Docker & packaging client
 
-### 19.2 Licence (obligatoire en paper/live)
+- `Dockerfile` production multi-stage, image minimale, process non-root, healthcheck.
+- `docker-compose.yml` local/client.
+- `.env.example` complet, sans secret réel.
+- volumes persistants :
+  - `runs/` pour logs/replay/reports ;
+  - `ledger/` pour SQLite/recovery.
+- export offline supporté :
+  - `docker save funding-bot:VERSION | zstd -19 -o funding-bot-VERSION.tar.zst`
+  - `zstd -d funding-bot-VERSION.tar.zst -c | docker load`
+- option registre privé possible, mais le fallback `.tar.zst` reste requis.
 
-- Au démarrage : PRECHECK appelle un service licence distant.
+### 19.6 Licence online
 
-- Le bot récupère un token signé + règles de validité.
+Service licence minimal : FastAPI sur Render (ou équivalent) + Supabase Postgres.
 
-- Heartbeat périodique (ex: toutes les X minutes).
+Checks bot :
 
-- Si licence invalide/révoquée :
+- au démarrage ;
+- puis toutes les `LICENSE_CHECK_SEC` secondes.
 
-- transition BotState -> RISK_OFF
+Statuts serveur :
 
-- interdiction OPEN/ROTATE
+- `ok`
+- `ok_admin`
+- `revoked`
+- `expired`
+- `overused`
+- `not_found`
 
-- CLOSE autorisé best effort
+Réactions bot :
 
-- log reason KILL_LICENSE_INVALID
+- `ok` / `ok_admin` -> continue ;
+- serveur unreachable pendant grace -> stop nouvelles entrées, CLOSE autorisé si nécessaire ;
+- serveur unreachable hors grace -> stop ;
+- `revoked` / `expired` / `overused` / `not_found` -> `RISK_OFF`, close positions best effort, stop.
 
-  
+### 19.7 Paiement & délivrance
 
-### 19.3 Infra minimale (référence)
+Flow :
 
-- Licence API : FastAPI sur Render (ou équivalent)
+1. client arrive sur Wix, choisit une offre ;
+2. email obligatoire + plan ;
+3. Wix appelle `POST /v1/order/create` ;
+4. backend crée une invoice BTCPay ;
+5. client paie ;
+6. webhook BTCPay idempotent confirme le paiement ;
+7. backend crée la licence, marque `orders.status=fulfilled`, attache `download_version` ;
+8. page Merci lit `GET /v1/order/status?order_id=...` ;
+9. email fallback envoyé avec licence, lien de téléchargement et instructions.
 
-- DB managée : Supabase Postgres
+Invariant : `orders` est la source de vérité paiement, `licenses` est la source de vérité d’usage.
 
-- Paiement BTC : BTCPay Server (webhook)
+### 19.8 DB Supabase
 
-- Landing/page paiement : Wix (collecte email + page merci)
+Tables minimales :
 
-  
+- `licenses`
+- `orders`
+- `audit_events` recommandé avant prod
 
-### 19.4 Délivrance automatique
+Exigences :
 
-- Flow :
+- migrations versionnées sous `infra/supabase/migrations/` ;
+- seed minimal sans secret ;
+- `btcpay_invoice_id` unique pour idempotence webhook ;
+- RLS activée sur toute table exposée dans `public` ;
+- clé `service_role` uniquement côté backend, jamais côté client/Wix/bot ;
+- backups documentés ;
+- restore drill validé avant prod ;
+- PITR recommandé dès que le volume ou le revenu justifie une perte maximale inférieure à 24h.
 
-- paiement confirmé (BTCPay webhook)
+### 19.9 Services séparés
 
-- backend crée licence + enregistre email + SKU + statut
+Séparer les responsabilités :
 
-- backend délivre lien de téléchargement (expirable) ou envoie email
+- `license-api` : verify, order status, health ;
+- `payment-webhook` : réception BTCPay + idempotence ;
+- `delivery-worker` : email, lien expirable, génération licence ;
+- `ops-cron` : expirations, audits, cleanup, checks backups.
 
-- option : portail minimal (pas de dashboard complet requis au début)
+Objectif : un webhook lent ou un email en erreur ne doit pas casser `/v1/verify`.
 
-  
+### 19.10 Environnements
 
-### 19.5 Anti-partage (niveau produit)
+Local :
 
-- La licence est liée à un fingerprint machine (ex: hash stable).
+- Docker + docker-compose ;
+- secrets en `.env`, jamais en dur ;
+- replay/paper utilisables sans argent réel.
 
-- Limite d’activation (ex: 1 instance).
+Staging :
 
-- Révocation à distance.
+- même topologie que prod ;
+- clés exchange paper ou sous-compte dédié ;
+- paper trading 24/7 ;
+- alertes activées ;
+- paiement/licence testés en sandbox ou montant réduit.
 
-- Rotation possible (support) via workflow contrôlé.
+Prod :
 
-  
+- argent réel ;
+- sous-compte Binance dédié ;
+- clés API séparées ;
+- paramètres hard limits verrouillés ;
+- `MODE=paper` par défaut côté client jusqu’à paper minimum 48h ;
+- passage live uniquement par confirmation explicite.
 
-### 19.6 Environnements
+### 19.11 Monitoring, backups & rollback
 
-- Local (dev) : docker-compose, secrets en `.env` (jamais en dur)
+Monitoring minimum :
 
-- Staging : paper 24/7, mêmes composants que prod
+- Sentry FastAPI ;
+- logs structurés ;
+- endpoint `/health` ;
+- uptime monitor ;
+- alertes Telegram/email sur licence, webhook, DB, crash, kill switch.
 
-- Prod : argent réel, paramètres verrouillés (hard limits), alerting activé
+Backups :
+
+- backups Supabase suivis ;
+- procédure restore documentée ;
+- test de restauration avant prod puis périodique ;
+- export logique off-site si besoin.
+
+Rollback :
+
+- tag Git release ;
+- image Docker versionnée ;
+- archive `.tar.zst` conservée ;
+- rollback Render documenté ;
+- migrations DB forward-only par défaut, avec plan de correction explicite ;
+- rollback client possible en repointant `CURRENT_DOWNLOAD_VERSION`.
+
+### 19.12 Definition of Done déploiement
+
+- CI verte : lint, typecheck, tests, build, Docker smoke.
+- Secret scan, dependency scan, code scan et Docker scan passés.
+- `.env.example` complet.
+- migrations, seed et RLS validés.
+- staging tourne 24/7 en paper avec alertes.
+- révocation licence prouvée : instance -> `RISK_OFF` -> close best effort -> stop.
+- paiement prouvé : BTCPay webhook -> order fulfilled -> licence -> email/lien.
+- backup + restore drill documentés.
+- rollback testé sur staging.
 
   
 

@@ -44,6 +44,7 @@ Tout le reste reste commun : features, scores, market filter, risk, decision, le
 | [`SPEC.md`](SPEC.md) | Source de verite produit : invariants, contrats, logique de risque, observabilite, packaging client et regles de validation. |
 | [`ROADMAP.md`](ROADMAP.md) | Ordre d'execution : phases, livrables, workflow Git, definition of done et discipline de merge. |
 | [`docs/STRATEGY_CONTRACT_V1.md`](docs/STRATEGY_CONTRACT_V1.md) | Tracabilite des sources et recommandations ayant servi a figer le contrat cash & carry v1. |
+| [`docs/DEPLOYMENT_CONTRACT.md`](docs/DEPLOYMENT_CONTRACT.md) | Contrat de deploiement : Docker, licence, paiement, CI, security gates, Supabase, monitoring, backups et rollback. |
 | [`docs/VISION.md`](docs/VISION.md) | Vision produit et doctrine harmonisees avec le contrat v1. |
 | [`docs/FEATURES.md`](docs/FEATURES.md) | Inventaire fonctionnel par couches, incluant les features strategy v1. |
 
@@ -94,7 +95,7 @@ flowchart LR
 | Quelles donnees etaient visibles ? | Donnees disponibles a `ts`, jamais apres `ts`. |
 | Le live est-il coherent avec le backtest ? | Meme pipeline decisionnel, seules les couches clock/data/broker changent. |
 | Peut-on rejouer un incident ? | Logs JSONL stricts, 1 ligne par tick, replay deterministe du moteur. |
-| Peut-on vendre le produit ? | Packaging Docker / tar.zst, licence, revocation, commandes operateur et Telegram. |
+| Peut-on vendre le produit ? | Packaging Docker / tar.zst, licence, revocation, paiement, delivery automatique, CI/security gates, monitoring et rollback. |
 
 ## Structure Cible
 
@@ -103,8 +104,11 @@ Funding/
 ├── SPEC.md
 ├── ROADMAP.md
 ├── README.md
+├── .gitignore
+├── .env.example
 ├── docs/
 │   ├── STRATEGY_CONTRACT_V1.md
+│   ├── DEPLOYMENT_CONTRACT.md
 │   ├── VISION.md
 │   └── FEATURES.md
 ├── pyproject.toml
@@ -143,7 +147,7 @@ Funding/
 | **1** | Market safety verrouillee | Funding schedule, cfg-only, rule of gold, logs/replay stables. |
 | **2** | Execution + ledger | Paper broker, idempotence, recovery, kill switch, detection multi-leg. |
 | **3** | Strategy v1 paper | Long spot + short perp, edge net, exits, hedge/basis/margin guards. |
-| **4+** | Calibration, validation, live | Campagnes validees sur scope dataset explicite, walk-forward, Monte Carlo, paper-live. |
+| **4+** | Calibration, validation, live, deploy | Walk-forward, Monte Carlo, paper-live, CI/security gates, staging/prod, monitoring, backups et rollback. |
 
 ## Workflow Git
 

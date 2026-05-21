@@ -778,4 +778,7 @@ Le backtest doit :
 - paper parity
 
 - monitoring + replay
-- packaging + déploiement
+- packaging vendable : Docker, `.tar.zst`, install 1 commande
+- licence online : anti-partage, révocation, grace period
+- paiement + delivery : BTCPay, orders, licences, lien/email
+- production readiness : CI, security scans, migrations, backups, rollback

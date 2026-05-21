@@ -428,6 +428,107 @@ Sortie : `MARKET_OK / MARKET_DEFENSIVE / MARKET_NO_TRADE` + reasons.
 
 ---
 
+#### L) Déploiement / distribution / opérations
+
+41. **GitHub & CI**
+
+- branches propres
+
+- commits atomiques
+
+- GitHub Actions : lint, format check, typecheck, tests, build, Docker smoke
+
+- `.env.example` complet
+
+
+42. **Security gates**
+
+- secret scan
+
+- dependency scan
+
+- CodeQL ou équivalent
+
+- Docker scan
+
+- permissions CI minimales
+
+
+43. **Docker client**
+
+- Dockerfile prod
+
+- docker-compose local/client
+
+- image versionnée
+
+- export `.tar.zst`
+
+- install `1 commande`
+
+
+44. **Licence / anti-partage**
+
+- vérification licence au boot
+
+- heartbeat périodique
+
+- binding `LICENSE_KEY -> INSTANCE_ID`
+
+- révocation distante
+
+- grace period réseau
+
+- statut KO -> `RISK_OFF`, close best effort, stop
+
+
+45. **Paiement / delivery**
+
+- Wix collecte email + plan
+
+- BTCPay invoice
+
+- webhook idempotent
+
+- table `orders`
+
+- table `licenses`
+
+- lien download expirable + email fallback
+
+
+46. **DB / ops**
+
+- migrations Supabase
+
+- seed sans secret
+
+- RLS
+
+- backups
+
+- restore drill
+
+- audit events
+
+
+47. **Monitoring / rollback**
+
+- Sentry FastAPI
+
+- logs structurés
+
+- uptime monitor
+
+- alertes Telegram/email
+
+- rollback Render
+
+- rollback image client via version
+
+
+---
+
 ## Ce que le bot “doit faire” au final (résumé fonctionnel)
 
 1. **Ingérer** des ticks (dataset ou live) sans fuite temporelle.
@@ -447,6 +548,8 @@ Sortie : `MARKET_OK / MARKET_DEFENSIVE / MARKET_NO_TRADE` + reasons.
 8. **Mettre à jour portfolio** (equity/pnl/dd) et **logger** chaque cycle.
 
 9. **Rejouer / auditer** : logs + ledger permettent de prouver “pourquoi” et “quoi”.
+
+10. **Se déployer proprement** : Docker, licence, paiement, CI/security gates, backups et rollback permettent une distribution vendable et opérable.
 
 
 ---
@@ -505,3 +608,11 @@ Condition : dataset doit contenir (au minimum) prix/funding. OI/volume/bid-ask =
 - Paper test 48h sans crash
 
 - Logs corrects + replay possible (au moins via logs)
+
+- CI/security gates verts
+
+- Staging paper 24/7 avec monitoring
+
+- Backup + restore drill validés
+
+- Rollback testé sur staging
