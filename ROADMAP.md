@@ -146,7 +146,7 @@ La structure du repo doit être créée **avant toute logique métier** :
 
   
 
-`project-root/ ├─ SPEC.md ├─ ROADMAP.md ├─ README.md ├─ .gitignore ├─ .env.example ├─ docs/ │ ├─ STRATEGY_CONTRACT_V1.md │ ├─ DEPLOYMENT_CONTRACT.md │ ├─ VISION.md │ └─ FEATURES.md ├─ pyproject.toml ├─ funding_bot_cli.py ├─ funding_bot/ │ ├─ config/ │ ├─ domain/ │ ├─ data/ │ ├─ features/ │ ├─ scores/ │ ├─ strategy/ │ ├─ risk/ │ ├─ execution/ │ ├─ runners/ │ ├─ observability/ │ └─ state/ ├─ tests/ │ ├─ unit/ │ ├─ integration/ │ └─ e2e/ ├─ runs/ │ ├─ backtests/ │ ├─ reports/ │ ├─ logs/ │ └─ control/ ├─ docker/ └─ infra/`
+`project-root/ ├─ SPEC.md ├─ ROADMAP.md ├─ README.md ├─ .gitignore ├─ .env.example ├─ docs/ │ ├─ STRATEGY_CONTRACT_V1.md │ ├─ DEPLOYMENT_CONTRACT.md │ ├─ IP_PROTECTION_CONTRACT.md │ ├─ VISION.md │ └─ FEATURES.md ├─ pyproject.toml ├─ funding_bot_cli.py ├─ funding_bot/ │ ├─ config/ │ ├─ domain/ │ ├─ data/ │ ├─ features/ │ ├─ scores/ │ ├─ strategy/ │ ├─ risk/ │ ├─ execution/ │ ├─ runners/ │ ├─ observability/ │ └─ state/ ├─ tests/ │ ├─ unit/ │ ├─ integration/ │ └─ e2e/ ├─ runs/ │ ├─ backtests/ │ ├─ reports/ │ ├─ logs/ │ └─ control/ ├─ docker/ └─ infra/`
 
   
 
@@ -1959,12 +1959,17 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
 ## 8) Déploiement, distribution client & production readiness
 
-Contrat détaillé : [`docs/DEPLOYMENT_CONTRACT.md`](docs/DEPLOYMENT_CONTRACT.md)
+Contrats détaillés :
+
+- [`docs/DEPLOYMENT_CONTRACT.md`](docs/DEPLOYMENT_CONTRACT.md)
+- [`docs/IP_PROTECTION_CONTRACT.md`](docs/IP_PROTECTION_CONTRACT.md)
 
 ### Livrables
 
 - Image Docker **versionnée** et reproductible.
 - Export **tar.zst** offline, code source non livré.
+- Coeur critique compilé, source sensible absent du package prod.
+- Watermark package/client.
 - Installer client **1 commande**.
 - `.env.example` complet.
 - Licence online + anti-partage + révocation.
@@ -1972,6 +1977,7 @@ Contrat détaillé : [`docs/DEPLOYMENT_CONTRACT.md`](docs/DEPLOYMENT_CONTRACT.md
 - Staging et prod séparés.
 - CI GitHub Actions : lint, format, typecheck, tests, build, Docker smoke.
 - Security gates : secret scan, dependency scan, code scan, Docker scan.
+- IP gates : source absent, pas de `.git`, pas de tests, pas de `.env`, watermark enregistré.
 - Supabase : migrations, seed, RLS, backups, restore drill.
 - Workers séparés : API licence, webhook paiement, delivery, ops cron.
 - Monitoring : Sentry/logs/uptime/alertes.
@@ -2041,7 +2047,32 @@ Objectif : reboot-safe + audit conservé.
 
 ---
 
-#### D8.5 Supabase DB
+#### D8.5 Protection IP / anti-reverse pragmatique
+
+- Le package prod ne promet jamais “reverse impossible”.
+- Objectif : reverse coûteux, fuite traçable, usage révocable.
+- Coeur stratégie/exécution compilé via Nuitka ou Cython.
+- PyInstaller seul interdit comme protection IP.
+- Image prod sans :
+  - source `.py` sensible ;
+  - `.git` ;
+  - tests ;
+  - notebooks ;
+  - datasets privés ;
+  - `.env` ;
+  - artefacts build.
+- Watermark obligatoire :
+  - `PACKAGE_ID`
+  - `BUILD_ID`
+  - version
+  - commit hash
+  - order/licence hash non réversible
+  - SHA256 archive
+- Leak response documentée : identifier -> révoquer -> désactiver download version -> rebuild.
+
+---
+
+#### D8.6 Supabase DB
 
 - Migrations sous `infra/supabase/migrations/`.
 - Seed minimal sans secret.
@@ -2058,7 +2089,7 @@ Objectif : reboot-safe + audit conservé.
 
 ---
 
-#### D8.6 Licence service + paiement
+#### D8.7 Licence service + paiement
 
 - Service FastAPI sur Render ou équivalent.
 - Endpoints minimum :
@@ -2081,7 +2112,7 @@ Objectif : reboot-safe + audit conservé.
 
 ---
 
-#### D8.7 Workers séparés
+#### D8.8 Workers séparés
 
 - `license-api` : verify/order status/health.
 - `payment-webhook` : BTCPay + idempotence.
@@ -2092,7 +2123,7 @@ Le `/v1/verify` ne doit jamais dépendre d’un email lent ou d’un webhook blo
 
 ---
 
-#### D8.8 Environnements
+#### D8.9 Environnements
 
 - **Local** : docker-compose, `.env`, replay/paper.
 - **Staging** : même topologie que prod, paper 24/7, alerting actif.
@@ -2104,7 +2135,7 @@ Le `/v1/verify` ne doit jamais dépendre d’un email lent ou d’un webhook blo
 
 ---
 
-#### D8.9 Monitoring, backups & rollback
+#### D8.10 Monitoring, backups & rollback
 
 - Sentry FastAPI.
 - Logs structurés.
@@ -2124,6 +2155,8 @@ Le `/v1/verify` ne doit jamais dépendre d’un email lent ou d’un webhook blo
 - Image versionnée + export tar.zst installable offline.
 - CI verte : lint, typecheck, tests, build, Docker smoke.
 - Secret scan, dependency scan, code scan et Docker scan passés.
+- IP gate passé : pas de source sensible, pas de `.git`, pas de tests, pas de `.env`.
+- Watermark package/client enregistré côté serveur.
 - Migrations, seed, RLS et `.env.example` validés.
 - Staging 24/7 paper avec alertes.
 - Licence invalidée -> `RISK_OFF` -> close best effort -> stop.
@@ -2152,6 +2185,8 @@ Toujours fournir :
 - `docs/STRATEGY_CONTRACT_V1.md`
 
 - `docs/DEPLOYMENT_CONTRACT.md`
+
+- `docs/IP_PROTECTION_CONTRACT.md`
 
 - `docs/VISION.md`
 

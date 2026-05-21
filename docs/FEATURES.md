@@ -467,7 +467,24 @@ Sortie : `MARKET_OK / MARKET_DEFENSIVE / MARKET_NO_TRADE` + reasons.
 - install `1 commande`
 
 
-44. **Licence / anti-partage**
+44. **Protection IP / anti-reverse pragmatique**
+
+- source sensible absent du package prod
+
+- coeur critique compilé via Nuitka ou Cython
+
+- PyInstaller seul non suffisant
+
+- image sans `.git`, tests, notebooks, `.env`
+
+- watermark `PACKAGE_ID` / `BUILD_ID`
+
+- SHA256 archive
+
+- leak response : identifier, révoquer, rebuild
+
+
+45. **Licence / anti-partage**
 
 - vérification licence au boot
 
@@ -482,7 +499,7 @@ Sortie : `MARKET_OK / MARKET_DEFENSIVE / MARKET_NO_TRADE` + reasons.
 - statut KO -> `RISK_OFF`, close best effort, stop
 
 
-45. **Paiement / delivery**
+46. **Paiement / delivery**
 
 - Wix collecte email + plan
 
@@ -497,7 +514,7 @@ Sortie : `MARKET_OK / MARKET_DEFENSIVE / MARKET_NO_TRADE` + reasons.
 - lien download expirable + email fallback
 
 
-46. **DB / ops**
+47. **DB / ops**
 
 - migrations Supabase
 
@@ -512,7 +529,7 @@ Sortie : `MARKET_OK / MARKET_DEFENSIVE / MARKET_NO_TRADE` + reasons.
 - audit events
 
 
-47. **Monitoring / rollback**
+48. **Monitoring / rollback**
 
 - Sentry FastAPI
 
@@ -549,7 +566,7 @@ Sortie : `MARKET_OK / MARKET_DEFENSIVE / MARKET_NO_TRADE` + reasons.
 
 9. **Rejouer / auditer** : logs + ledger permettent de prouver “pourquoi” et “quoi”.
 
-10. **Se déployer proprement** : Docker, licence, paiement, CI/security gates, backups et rollback permettent une distribution vendable et opérable.
+10. **Se déployer proprement** : Docker, source sensible absent, coeur compilé, watermark, licence, paiement, CI/security gates, backups et rollback permettent une distribution vendable et opérable.
 
 
 ---
@@ -610,6 +627,8 @@ Condition : dataset doit contenir (au minimum) prix/funding. OI/volume/bid-ask =
 - Logs corrects + replay possible (au moins via logs)
 
 - CI/security gates verts
+
+- IP gate vert : source sensible absent + watermark enregistré
 
 - Staging paper 24/7 avec monitoring
 

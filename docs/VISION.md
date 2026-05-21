@@ -779,6 +779,7 @@ Le backtest doit :
 
 - monitoring + replay
 - packaging vendable : Docker, `.tar.zst`, install 1 commande
+- protection IP réaliste : source sensible absent, coeur compilé, watermark
 - licence online : anti-partage, révocation, grace period
 - paiement + delivery : BTCPay, orders, licences, lien/email
 - production readiness : CI, security scans, migrations, backups, rollback

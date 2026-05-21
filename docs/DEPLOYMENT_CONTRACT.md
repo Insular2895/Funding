@@ -11,6 +11,7 @@ Le déploiement Funding Bot doit combiner deux blocs :
 
 1. **Produit vendable** : Docker / `.tar.zst`, install 1 commande, licence online, anti-partage, révocation, paiement BTCPay, livraison automatique.
 2. **Readiness production** : GitHub propre, CI, security scans, DB migrations/RLS/backups, workers séparés, staging/prod, monitoring et rollback.
+3. **Protection IP réaliste** : source absent du package prod, coeur critique compilé, watermark, licence online et révocation.
 
 Le bloc produit seul vend le bot, mais ne suffit pas pour opérer de l’argent réel. Le bloc production seul sécurise l’ingénierie, mais ne règle pas la distribution commerciale. Le choix final est donc hybride.
 
@@ -23,6 +24,7 @@ Le bloc produit seul vend le bot, mais ne suffit pas pour opérer de l’argent 
 | GitHub | branches propres, commits atomiques, tags release, README, `.env.example` | aucune release sans docs synchronisées |
 | GitHub Actions | lint, format check, typecheck, tests, build, Docker smoke | CI verte obligatoire |
 | Security | secret scan, Dependabot, CodeQL, Docker scan, permissions minimales | aucun secret/critical vuln ignoré |
+| IP protection | source absent, coeur compilé, watermark, révocation | package non livrable si source sensible présent |
 | Docker | Dockerfile prod multi-stage, non-root, healthcheck, compose local/client | image buildée et lancée en smoke test |
 | DB | migrations, seed, RLS, indexes, idempotence, backups | migration dry-run + restore drill |
 | Workers | API, webhook, delivery, ops cron séparés | `/v1/verify` indépendant des tâches lentes |
@@ -99,6 +101,8 @@ Politique : une CI rouge bloque merge/release.
 
 ## 5) Docker & client package
 
+Voir aussi : [`IP_PROTECTION_CONTRACT.md`](IP_PROTECTION_CONTRACT.md)
+
 ### 5.1 Dockerfile prod
 
 Exigences :
@@ -109,6 +113,7 @@ Exigences :
 - healthcheck ;
 - pas de secrets copiés dans l’image ;
 - logs vers stdout/stderr + volumes persistants.
+- source stratégie/exécution absent de l’image prod.
 
 ### 5.2 docker-compose local/client
 
@@ -146,6 +151,29 @@ Puis :
 - charge l’image si nécessaire ;
 - lance `docker compose up -d` ;
 - affiche health/logs.
+
+### 5.4 Protection IP du package prod
+
+Le package client prod doit être traité comme inspectable. Docker protège la distribution, pas le secret absolu.
+
+Exigences :
+
+- aucun fichier `.py` du coeur stratégie/exécution dans l’image prod ;
+- coeur critique compilé via Nuitka ou Cython ;
+- PyInstaller seul n’est pas accepté comme protection IP ;
+- pas de `.git`, tests, notebooks, datasets privés ou artefacts build ;
+- image watermarkée avec `PACKAGE_ID`, `BUILD_ID`, version, commit hash ;
+- SHA256 de l’archive conservé côté serveur ;
+- package relié à `order_id` / licence via identifiant non réversible.
+
+Gate release :
+
+```bash
+docker image save funding-bot:VERSION -o /tmp/funding-bot.tar
+# inspection du contenu tar/layers avant livraison
+```
+
+La release est bloquée si du source sensible ou un secret apparaît dans l’image.
 
 ---
 
@@ -344,6 +372,12 @@ Sources primaires consultées pour figer ce contrat :
 - GitHub secret scanning : https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning
 - GitHub CodeQL/code scanning : https://docs.github.com/en/code-security/code-scanning/introduction-to-code-scanning/about-code-scanning-with-codeql
 - Docker Scout : https://docs.docker.com/scout/
+- Nuitka User Manual : https://nuitka.net/user-documentation/user-manual.html
+- Cython source files and compilation : https://docs.cython.org/en/latest/src/userguide/source_files_and_compilation.html
+- PyInstaller operating mode : https://pyinstaller.org/en/stable/operating-mode.html
+- OWASP Bytecode Obfuscation : https://owasp.org/www-community/controls/Bytecode_obfuscation
+- OWASP Mobile App Tampering and Reverse Engineering : https://mas.owasp.org/MASTG/0x04c-Tampering-and-Reverse-Engineering/
+- OWASP Anti-Reversing Defenses : https://mas.owasp.org/MASTG/0x06j-Testing-Resiliency-Against-Reverse-Engineering/
 - Supabase database migrations : https://supabase.com/docs/guides/deployment/database-migrations
 - Supabase Row Level Security : https://supabase.com/docs/guides/database/postgres/row-level-security
 - Supabase backups/PITR : https://supabase.com/docs/guides/platform/backups

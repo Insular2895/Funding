@@ -45,6 +45,7 @@ Tout le reste reste commun : features, scores, market filter, risk, decision, le
 | [`ROADMAP.md`](ROADMAP.md) | Ordre d'execution : phases, livrables, workflow Git, definition of done et discipline de merge. |
 | [`docs/STRATEGY_CONTRACT_V1.md`](docs/STRATEGY_CONTRACT_V1.md) | Tracabilite des sources et recommandations ayant servi a figer le contrat cash & carry v1. |
 | [`docs/DEPLOYMENT_CONTRACT.md`](docs/DEPLOYMENT_CONTRACT.md) | Contrat de deploiement : Docker, licence, paiement, CI, security gates, Supabase, monitoring, backups et rollback. |
+| [`docs/IP_PROTECTION_CONTRACT.md`](docs/IP_PROTECTION_CONTRACT.md) | Contrat anti-copie / anti-reverse : source absent, coeur compile, watermark, licence online et revocation. |
 | [`docs/VISION.md`](docs/VISION.md) | Vision produit et doctrine harmonisees avec le contrat v1. |
 | [`docs/FEATURES.md`](docs/FEATURES.md) | Inventaire fonctionnel par couches, incluant les features strategy v1. |
 
@@ -95,7 +96,7 @@ flowchart LR
 | Quelles donnees etaient visibles ? | Donnees disponibles a `ts`, jamais apres `ts`. |
 | Le live est-il coherent avec le backtest ? | Meme pipeline decisionnel, seules les couches clock/data/broker changent. |
 | Peut-on rejouer un incident ? | Logs JSONL stricts, 1 ligne par tick, replay deterministe du moteur. |
-| Peut-on vendre le produit ? | Packaging Docker / tar.zst, licence, revocation, paiement, delivery automatique, CI/security gates, monitoring et rollback. |
+| Peut-on vendre le produit ? | Packaging Docker / tar.zst, source sensible absent, coeur compile, watermark, licence, revocation, paiement, CI/security gates, monitoring et rollback. |
 
 ## Structure Cible
 
@@ -109,6 +110,7 @@ Funding/
 ├── docs/
 │   ├── STRATEGY_CONTRACT_V1.md
 │   ├── DEPLOYMENT_CONTRACT.md
+│   ├── IP_PROTECTION_CONTRACT.md
 │   ├── VISION.md
 │   └── FEATURES.md
 ├── pyproject.toml

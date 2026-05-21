@@ -36,9 +36,11 @@ Règle absolue : toute modification de comportement, d’interface ou de convent
 
 - installation simple,
 
-- code non livré (image Docker / tar.zst),
+- code source non livré (image Docker / tar.zst, coeur critique compilé),
 
 - contrôle licence + révocation,
+
+- watermark package/client,
 
 - commandes terminal et Telegram pour piloter / arrêter.
 
@@ -3619,6 +3621,8 @@ project-root/
 
 - DEPLOYMENT_CONTRACT.md
 
+- IP_PROTECTION_CONTRACT.md
+
 - VISION.md
 
 - FEATURES.md
@@ -3671,14 +3675,18 @@ project-root/
 
 ## 19) Déploiement, distribution client & readiness production
 
-Voir aussi : [`docs/DEPLOYMENT_CONTRACT.md`](docs/DEPLOYMENT_CONTRACT.md)
+Voir aussi :
+
+- [`docs/DEPLOYMENT_CONTRACT.md`](docs/DEPLOYMENT_CONTRACT.md)
+- [`docs/IP_PROTECTION_CONTRACT.md`](docs/IP_PROTECTION_CONTRACT.md)
 
 ### 19.0 Décision de design
 
 Le déploiement retenu est un **hybride** :
 
 - le bloc produit vendable reste la base : Docker / `.tar.zst`, licence online, anti-partage, révocation, BTCPay, livraison automatique ;
-- le bloc production readiness devient obligatoire : GitHub propre, CI, scans sécurité, migrations DB, workers séparés, staging/prod, monitoring, backups et rollback.
+- le bloc production readiness devient obligatoire : GitHub propre, CI, scans sécurité, migrations DB, workers séparés, staging/prod, monitoring, backups et rollback ;
+- le bloc protection IP devient explicite : source absent, coeur critique compilé, watermark, licence online et révocation.
 
 Conclusion : l’option “produit vendable minimal” seule est insuffisante pour du vrai argent. L’option “CI/security/ops” seule ne vend pas le produit. Il faut les deux.
 
@@ -3738,6 +3746,22 @@ Gates minimum :
   - `docker save funding-bot:VERSION | zstd -19 -o funding-bot-VERSION.tar.zst`
   - `zstd -d funding-bot-VERSION.tar.zst -c | docker load`
 - option registre privé possible, mais le fallback `.tar.zst` reste requis.
+
+### 19.5.1 Protection IP du package prod
+
+Le package client prod est considéré comme inspectable. La sécurité ne repose jamais sur Docker seul.
+
+Exigences :
+
+- aucun source `.py` du coeur stratégie/exécution dans l’image prod ;
+- coeur critique compilé via Nuitka ou Cython ;
+- PyInstaller seul non accepté comme protection IP ;
+- aucune trace `.git`, tests, notebooks, datasets privés, `.env` ou artefacts build ;
+- package watermarké avec `PACKAGE_ID`, `BUILD_ID`, version, commit hash ;
+- SHA256 archive conservé côté serveur ;
+- fuite package -> identification watermark -> révocation licence -> rotation download version.
+
+Principe : rendre le reverse coûteux et traçable, jamais promettre qu’il est impossible.
 
 ### 19.6 Licence online
 
@@ -3865,6 +3889,8 @@ Rollback :
 
 - CI verte : lint, typecheck, tests, build, Docker smoke.
 - Secret scan, dependency scan, code scan et Docker scan passés.
+- IP gate passé : pas de source sensible, pas de `.git`, pas de tests, pas de `.env` dans l’image prod.
+- watermark package/client enregistré côté serveur.
 - `.env.example` complet.
 - migrations, seed et RLS validés.
 - staging tourne 24/7 en paper avec alertes.
