@@ -44,6 +44,8 @@ Tout le reste reste commun : features, scores, market filter, risk, decision, le
 | [`SPEC.md`](SPEC.md) | Source de verite produit : invariants, contrats, logique de risque, observabilite, packaging client et regles de validation. |
 | [`ROADMAP.md`](ROADMAP.md) | Ordre d'execution : phases, livrables, workflow Git, definition of done et discipline de merge. |
 | [`docs/STRATEGY_CONTRACT_V1.md`](docs/STRATEGY_CONTRACT_V1.md) | Tracabilite des sources et recommandations ayant servi a figer le contrat cash & carry v1. |
+| [`docs/VISION.md`](docs/VISION.md) | Vision produit et doctrine harmonisees avec le contrat v1. |
+| [`docs/FEATURES.md`](docs/FEATURES.md) | Inventaire fonctionnel par couches, incluant les features strategy v1. |
 
 > Toute modification de comportement, d'interface ou de convention doit d'abord etre ecrite dans `SPEC.md`, puis seulement implementee.
 
@@ -102,7 +104,9 @@ Funding/
 ├── ROADMAP.md
 ├── README.md
 ├── docs/
-│   └── STRATEGY_CONTRACT_V1.md
+│   ├── STRATEGY_CONTRACT_V1.md
+│   ├── VISION.md
+│   └── FEATURES.md
 ├── pyproject.toml
 ├── funding_bot_cli.py
 ├── funding_bot/

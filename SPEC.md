@@ -3615,6 +3615,10 @@ project-root/
 
 - STRATEGY_CONTRACT_V1.md
 
+- VISION.md
+
+- FEATURES.md
+
 - .env.example
 
 - funding_bot_cli.py
