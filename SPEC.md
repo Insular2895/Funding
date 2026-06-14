@@ -205,6 +205,30 @@ Chaque module ou fonctionnalité ajoutée doit être accompagné d’une explica
     
 - quels outputs ou logs sont impactés.
 
+### 2.6 Research-before-code
+
+Toute proposition qui modifie la stratégie, le risque, l'exécution, les données,
+l'architecture ou un contrat doit suivre `docs/RESEARCH_BEFORE_CODE.md` avant le
+début de l'implémentation.
+
+Le dossier de proposition doit au minimum séparer :
+
+- faits vérifiés ;
+- hypothèses ;
+- inférences ;
+- risques et modes d'échec ;
+- changement proposé ;
+- plan permettant de réfuter ou valider la proposition.
+
+Les pistes listées dans `docs/RESEARCH_SOURCE_MAP.md` ne sont pas automatiquement
+validées. Les faits susceptibles de changer, notamment API, frais, funding schedule,
+marge et disponibilité produit, doivent être vérifiés dans une source officielle
+actuelle.
+
+Les candidats Statistical Arbitrage Intelligence et Intermarket / Lead-Lag
+Intelligence sont hors scope de Strategy v1. Leur documentation ne vaut ni décision
+produit, ni autorisation de les intégrer au moteur Funding Bot.
+
 ---
 
   

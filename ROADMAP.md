@@ -15,6 +15,8 @@
 
 - **Toute modification de comportement / contrat / convention doit d’abord être écrite dans `SPEC.md`, puis implémentée.**
 
+- **Toute proposition métier ou architecture doit franchir `docs/RESEARCH_BEFORE_CODE.md` avant implémentation.**
+
 - Avant toute campagne Phase 4/5 : **valider le scope dataset** (années, symboles, granularité, source).
 
   
@@ -178,8 +180,6 @@ Chaque commit doit :
 
 Interdit :
 
-  
-
 - commits “fourre-tout”,
 
 - code mort,
@@ -187,6 +187,22 @@ Interdit :
 - TODO non tracés.
 
   
+
+---
+
+### L-1.6 — Gate de recherche avant code
+
+Avant toute logique métier, stratégie, risque, exécution, donnée ou architecture :
+
+- consulter `docs/RESEARCH_SOURCE_MAP.md` et les contrats concernés ;
+- produire une note ou section de PR séparant faits, hypothèses, inférences et
+  décisions proposées ;
+- vérifier les faits changeants dans les sources officielles actuelles ;
+- documenter coûts cachés, modes d'échec et plan de falsification ;
+- obtenir validation explicite avant toute modification de Strategy v1.
+
+Les deux produits futurs documentés dans `docs/FUTURE_PRODUCT_CANDIDATES.md`
+restent hors scope de cette roadmap jusqu'à validation et contrat séparé.
 
 ---
 

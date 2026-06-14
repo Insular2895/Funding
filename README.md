@@ -48,8 +48,15 @@ Tout le reste reste commun : features, scores, market filter, risk, decision, le
 | [`docs/IP_PROTECTION_CONTRACT.md`](docs/IP_PROTECTION_CONTRACT.md) | Contrat anti-copie / anti-reverse : source absent, coeur compile, watermark, licence online et revocation. |
 | [`docs/VISION.md`](docs/VISION.md) | Vision produit et doctrine harmonisees avec le contrat v1. |
 | [`docs/FEATURES.md`](docs/FEATURES.md) | Inventaire fonctionnel par couches, incluant les features strategy v1. |
+| [`docs/RESEARCH_BEFORE_CODE.md`](docs/RESEARCH_BEFORE_CODE.md) | Gate obligatoire pour sourcer, challenger et valider une proposition avant de coder. |
+| [`docs/RESEARCH_SOURCE_MAP.md`](docs/RESEARCH_SOURCE_MAP.md) | Carte d'activation des sources par question de recherche et d'implementation. |
+| [`docs/FUTURE_PRODUCT_CANDIDATES.md`](docs/FUTURE_PRODUCT_CANDIDATES.md) | Deux pistes produit futures conservees hors scope et en attente de validation. |
 
 > Toute modification de comportement, d'interface ou de convention doit d'abord etre ecrite dans `SPEC.md`, puis seulement implementee.
+>
+> Toute proposition de modification doit aussi franchir le gate
+> [`Research Before Code`](docs/RESEARCH_BEFORE_CODE.md) : les sources sont consultees,
+> les hypotheses et risques sont explicites, puis le contrat est valide avant le code.
 
 ## Doctrine
 
