@@ -298,7 +298,7 @@ Run:
 
 ```bash
 git diff --check
-rg -n "T[B]D|TO[D]O|PLACEHOLDER" \
+! rg -n 'T''BD|T''ODO|PLACE''HOLDER' \
   AGENTS.md \
   docs/RESEARCH_SOURCE_MAP.md \
   docs/REFERENCE_READING_BACKLOG.md \
