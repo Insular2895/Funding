@@ -7,8 +7,10 @@ the roadmap:
 
 1. Read `SPEC.md`, then `ROADMAP.md`.
 2. Read the relevant contract under `docs/`.
-3. Read `docs/RESEARCH_SOURCE_MAP.md`.
-4. If the local Graphipy vault is available, read:
+3. Read `docs/RESEARCH_PLAN.md` and `docs/RESEARCH_SOURCE_MAP.md`.
+4. Activate the relevant sections of `docs/RESEARCH_LIBRARY.md`,
+   `docs/REFERENCE_READING_BACKLOG.md`, and `docs/research/venues/`.
+5. If the local Graphipy vault is available, read:
    - `/Users/insular/Graphipy maxi brain/NEMO.md`
    - `/Users/insular/Graphipy maxi brain/RULES.md`
    - `/Users/insular/Graphipy maxi brain/AGENTS.md`
@@ -25,19 +27,23 @@ note records:
 
 - the exact question being answered;
 - repository contracts and source-map sections reviewed;
+- library and reading-backlog sections activated;
+- source age classification and applicability review for sources older than five years;
 - primary or official sources used when the subject can change;
 - facts, assumptions, inferences, and proposed decisions separately;
 - expected failure modes, hidden costs, and data limitations;
 - the contract files impacted;
 - the tests or experiments that could falsify the proposal.
 
-Source leads in `docs/RESEARCH_SOURCE_MAP.md` are not automatically validated.
+Source leads in the source map or library are not automatically validated.
 Verify the exact edition, paper, URL, methodology, and applicability before relying
 on them.
 
 ## Strategy governance
 
-- Strategy v1 remains Binance Spot long + Binance USD-M perpetual short.
+- Strategy v1 is long spot plus short linear perpetual on one selected venue.
+- The strategy core must not know Binance, Bybit, OKX, Hyperliquid, Deribit, or Kraken.
+- Venue capabilities, rules, precision, fees, and margin semantics belong to adapters.
 - A research result does not modify v1 by itself.
 - Any v1 strategy change must update `SPEC.md` first and receive explicit validation.
 - Statistical arbitrage and intermarket/lead-lag intelligence are future product
@@ -51,3 +57,4 @@ on them.
 - Preserve no-lookahead, cfg-only thresholds, stable ReasonCodes, replay, and audit.
 - Add focused tests for every behavior change.
 - Never infer production readiness from a successful backtest.
+- Never infer one venue's paper certification from another venue's results.

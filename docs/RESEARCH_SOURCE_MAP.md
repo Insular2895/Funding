@@ -2,8 +2,8 @@
 
 ## Status and use
 
-This catalog converts the research brief received on 2026-06-14 into a navigable
-source-activation map. It exists to guide research before code.
+This catalog combines the research briefs received on 2026-06-14 and 2026-07-04
+into a navigable source-activation map. It exists to guide research before code.
 
 - `source_lead`: relevant lead, exact citation and applicability still to verify.
 - `primary_preferred`: use current official or primary material first.
@@ -16,7 +16,7 @@ must cite the exact sources actually reviewed.
 
 | Coding or research question | Activate first |
 |---|---|
-| Funding mechanics, schedule, mark price, liquidation | Official Binance docs; Fundamentals of Perpetual Futures; funding-mechanism papers |
+| Funding mechanics, schedule, mark price, liquidation | Relevant venue sheet and official docs; perpetual-funding papers |
 | Net funding opportunity and capacity | Crypto Carry research; exchange fees/margin docs; microstructure and execution sources |
 | Basis and dated-futures carry | BIS/Management Science crypto carry; CME and Deribit futures docs |
 | Robust backtest or calibration | López de Prado; Chan; QuantConnect Lean; walk-forward and out-of-sample literature |
@@ -27,6 +27,17 @@ must cite the exact sources actually reviewed.
 | Intermarket or lead-lag candidate | Murphy; Pring; multivariate time-series and lead-lag research; BIS/Fed/ECB/IMF data |
 | Runtime architecture | Official exchange APIs; event-driven architecture; TimescaleDB/ClickHouse/QuestDB; Prometheus/Grafana |
 | Low-latency feasibility | FIX Trading Community; QuickFIX; Aeron/LMAX; STAC; CppCon/ACCU material |
+
+## Reference library and venue maps
+
+- `RESEARCH_LIBRARY.md`: extraction workflow and completion gate.
+- `REFERENCE_READING_BACKLOG.md`: user-provided books, papers, docs, and repos;
+  status `source_leads_not_individually_validated`; SHA-256
+  `9e444accbdbc2a70069d2e956760e5d1053f24e497cebd219ca8e756335a0143`.
+- `research/venues/`: official-source capability maps accessed on 2026-07-04.
+
+Activate only the sections relevant to the module. Record the references actually
+reviewed, their age bucket, limitations, and current official refresh sources.
 
 ## A. Funding and cash-and-carry
 
@@ -148,7 +159,8 @@ canonical contracts:
 ```text
 Research/backtest: Python
 Product/API/dashboard: TypeScript where needed
-Operational data: Postgres, then ClickHouse/TimescaleDB/QuestDB if justified
+Ledger: SQLite
+Operational data: PostgreSQL only when measured needs justify it
 Real-time ingestion: WebSocket + REST, event-driven services
 Distribution: message queue only when measured load justifies it
 Critical execution services: consider Rust or Go only after profiling
@@ -157,3 +169,6 @@ Critical execution services: consider Rust or Go only after profiling
 Do not introduce C++, FPGA, kernel bypass, Kafka, or another infrastructure layer
 because it appears in the catalog. Introduce it only when a measured requirement
 and an accepted contract justify the complexity.
+
+Strategy v1 uses Docker Compose and no Kubernetes. LLM and ML work remains offline
+and outside the live decision path.

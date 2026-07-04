@@ -17,14 +17,15 @@ before proposing a change to the canonical contract.
 Write one falsifiable question. Examples:
 
 - Does a conservative funding estimator improve net out-of-sample edge?
-- Which Binance fields are required to reconstruct the actual funding schedule?
+- Which venue fields are required to reconstruct the actual funding schedule?
 - Does a proposed execution policy remain viable after fees, slippage, partial fills,
   and latency?
 
 ### 2. Activate the relevant sources
 
-Read the relevant section of `docs/RESEARCH_SOURCE_MAP.md` and the existing
-repository contract. Prefer this order:
+Read `docs/RESEARCH_PLAN.md`, the relevant section of
+`docs/RESEARCH_SOURCE_MAP.md`, the module-specific library/backlog sections, the
+venue sheet, and the existing repository contract. Prefer this order:
 
 1. official exchange, protocol, or regulator documentation;
 2. peer-reviewed or institution-grade research;
@@ -34,6 +35,10 @@ repository contract. Prefer this order:
 
 For changing facts such as APIs, fees, funding schedules, margin rules, or product
 availability, verify the current official source.
+
+Classify every source as `recent`, `older_than_5y`, or `date_unverified`. Older
+sources require an applicability note; changing facts always require current
+official confirmation.
 
 ### 3. Separate evidence from decisions
 
@@ -109,3 +114,5 @@ Do not start behavior-changing code when:
 - costs or failure modes are absent from the model;
 - the proposal mixes Funding Bot v1 with a future product;
 - the required `SPEC.md` change has not been validated.
+- a required book/PDF exists only as an unanalyzed PDF rather than extracted Markdown;
+- the venue capability or live-product eligibility is unknown.

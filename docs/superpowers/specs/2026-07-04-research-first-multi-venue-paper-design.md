@@ -41,6 +41,10 @@ This design consolidates:
   `8c888f6fcbecf3b98439ac7d0095e44975576afb426b7d1f277f47b3bcf489d6`;
 - the Graphipy Funding project and its historical repository snapshot;
 - current official regulatory and venue documentation reviewed during design.
+- the user book/reference backlog received on 2026-07-04:
+  `Livre crypto trading .md`;
+- SHA-256 of that backlog:
+  `9e444accbdbc2a70069d2e956760e5d1053f24e497cebd219ca8e756335a0143`.
 
 The user research brief is a source map, not validated evidence. Every cited
 paper, book, repository, venue ranking, formula, or operational claim must be
@@ -612,6 +616,7 @@ The implementation plan will update or add:
 - `SPEC.md`
 - `docs/RESEARCH_BEFORE_CODE.md`
 - `docs/RESEARCH_SOURCE_MAP.md`
+- `docs/REFERENCE_READING_BACKLOG.md`
 - `docs/STRATEGY_CONTRACT_V1.md`
 - `docs/SOURCE_REGISTRY.yaml`
 - `docs/RESEARCH_REPRODUCIBILITY_CONTRACT.md`

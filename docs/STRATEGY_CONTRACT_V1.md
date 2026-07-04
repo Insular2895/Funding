@@ -16,8 +16,8 @@ Ce document ne promet pas de rentabilité. Il définit les conditions minimales 
 
 | Sujet | Recommandation v1 | Statut |
 |---|---|---|
-| Exchange | Binance uniquement | Intégré SPEC v1 |
-| Marchés | Spot + USDⓈ-M perpetual | Intégré SPEC v1 |
+| Venue | Une venue certifiée à la fois | Intégré SPEC v1 |
+| Marchés | Spot + perpetual linéaire du même sous-jacent | Intégré SPEC v1 |
 | Construction | Long spot + short perp | Validé / intégré |
 | Direction funding | Ouvrir seulement sur funding positif net | Intégré SPEC v1 |
 | Hedge | `hedge_ratio = 1.0` en notionnel USD | Intégré SPEC v1 |
@@ -110,7 +110,7 @@ Implémentation :
 - appliquer `tick.funding_rate` uniquement aux timestamps de funding event ;
 - invalider le run si le schedule est inconnu ou incohérent.
 
-### 3.4 Contraintes d'ordre Binance
+### 3.4 Exemple de contraintes d'ordre — venue de référence Binance
 
 Règle vérifiée :
 
@@ -203,21 +203,21 @@ Ces valeurs sont des recommandations d'ingénierie, pas des vérités exchange.
 La stratégie v1 est strictement :
 
 ```text
-Long spot + short USDⓈ-M perpetual
+Long spot + short perpetual linéaire sur la même venue
 ```
 
-Pour un symbole `BASEUSDT` :
+Pour un sous-jacent `BASE` et une devise de cotation compatible :
 
 ```text
 spot_leg:
-  venue: Binance Spot
+  venue: selected_venue
   side: BUY
   asset: BASE
 
 perp_leg:
-  venue: Binance USDⓈ-M Futures
+  venue: selected_venue
   side: SELL / SHORT
-  contract: BASEUSDT perpetual
+  contract: linear perpetual on BASE
 ```
 
 Objectif :

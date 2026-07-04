@@ -1,4 +1,4 @@
-# SPEC.md — Funding Bot (source de vérité)
+# SPEC.md — Single Exchange Funding Arbitrage Engine (source de vérité)
 
   
 
@@ -11,6 +11,20 @@ Ce fichier est le document canonique. Il définit la direction produit, les inva
   
 
 Règle absolue : toute modification de comportement, d’interface ou de convention doit d’abord être écrite ici, puis implémentée.
+
+Le produit repart d'une feuille blanche. Il ne corrige ni ne réutilise la logique
+métier de l'ancien bot.
+
+Contrats spécialisés normatifs :
+
+- `docs/DATA_CONTRACT.md`
+- `docs/VALIDATION_CONTRACT.md`
+- `docs/RESEARCH_PLAN.md`
+- `docs/RESEARCH_LIBRARY.md`
+
+La stratégie ne connaît aucune marque d'exchange. `VenueAdapter`,
+`VenueCapabilities` et `VenueRules` isolent les différences de données,
+d'instruments, d'ordres, de frais, de marge et de liquidation.
 
   
 
@@ -416,11 +430,12 @@ Phase 1 : aucune génération d’orders (pas d’opportunity / pas d’allocato
 
   
 
-### 3.10 BNB fees manager : opérations séparées des trades
+### 3.10 Venue fee-asset operations : séparation stricte
 
   
 
-- Les achats de BNB pour fees sont des ops, pas des trades de stratégie.
+- Les achats éventuels d'un actif de frais propre à une venue sont des opérations
+  d'adapter, pas des trades de stratégie.
 
 - Respectent idempotence, logs, ledger.
 
@@ -432,8 +447,8 @@ Le contrat stratégique v1 est canonique. La traçabilité détaillée des sourc
 
 La stratégie v1 est strictement :
 
-- exchange cible : Binance ;
-- marchés : Binance Spot + Binance USDⓈ-M perpetual ;
+- venue cible : une venue unique sélectionnée et certifiée ;
+- marchés : spot + perpetual linéaire du même sous-jacent sur cette venue ;
 - construction : **long spot + short perpetual** ;
 - hedge cible : `hedge_ratio_target = 1.0` en notionnel USD ;
 - exploitation : uniquement du funding positif net ;
@@ -624,7 +639,8 @@ Une configuration v1 ne peut pas devenir candidate prod sans :
 - stress fees/slippage/funding/missing data ;
 - Monte Carlo par trades et par blocs temporels ;
 - pass/fail automatique ;
-- paper-live 48h sans crash, sans doublon, sans incohérence state.
+- paper-live sur une fenêtre préconfigurée couvrant plusieurs cycles de funding,
+  sans crash, doublon ni incohérence d'état.
 
 Un backtest flatteur seul ne valide jamais la stratégie.
 
@@ -1075,9 +1091,9 @@ Execution / ops
 
 - EXEC_PARTIAL_FILL
 
-- OPS_BNB_REPLENISH
+- OPS_FEE_ASSET_REPLENISH
 
-- OPS_BNB_REPLENISH_SKIPPED
+- OPS_FEE_ASSET_REPLENISH_SKIPPED
 
   
 
@@ -1117,7 +1133,7 @@ MarketTick
 
 - symbol: str
 
-- venue: str (ex: BINANCE_FUTURES, BINANCE_SPOT)
+- venue: str (identifiant normalisé fourni par l'adapter)
 
 - mark_price: Optional[float]
 
@@ -1333,7 +1349,7 @@ OrderRequest
 
 - reduce_only: bool
 
-- tag: str (STRATEGY | EXIT | OPS_BNB | RECOVERY)
+- tag: str (STRATEGY | EXIT | OPS_FEE_ASSET | RECOVERY)
 
 - meta: dict
 
@@ -1429,7 +1445,7 @@ PortfolioState
 
   
 
-### 7.1 CLI (funding_bot_cli.py)
+### 7.1 CLI (funding_engine_cli.py)
 
   
 
@@ -2195,7 +2211,7 @@ Règles :
 
   
 
-## 12) BNB fees manager (Binance)
+## 12) Venue fee-asset operations
 
   
 
@@ -2203,7 +2219,9 @@ Règles :
 
   
 
-Maintenir une réserve de BNB pour réduire les frais, sans polluer la stratégie.
+Cette capacité optionnelle maintient un actif de frais lorsque la venue le permet
+et qu'une décision projet l'active. Elle est désactivée par défaut et n'appartient
+jamais au coeur de stratégie.
 
   
 
@@ -2211,17 +2229,17 @@ Maintenir une réserve de BNB pour réduire les frais, sans polluer la stratégi
 
   
 
-- fees.pay_with_bnb: bool
+- fees.use_venue_fee_asset: bool
 
-- fees.bnb_min_balance: float
+- fees.asset: Optional[str]
 
-- fees.bnb_target_balance: float
+- fees.min_balance: Optional[float]
 
-- fees.bnb_replenish_cooldown_min: int
+- fees.target_balance: Optional[float]
 
-- fees.bnb_buy_max_quote: float (cap USDT)
+- fees.replenish_cooldown_min: Optional[int]
 
-- fees.bnb_venue: SPOT (défaut)
+- fees.buy_max_quote: Optional[float]
 
   
 
@@ -2229,11 +2247,11 @@ Maintenir une réserve de BNB pour réduire les frais, sans polluer la stratégi
 
   
 
-- Ne pas acheter BNB en STOPPING.
+- Ne pas acheter l'actif de frais en STOPPING.
 
 - En RISK_OFF : par défaut pas d’achat (simplicité), configurable.
 
-- Tout achat BNB = OrderRequest tag=OPS_BNB, reason OPS_BNB_REPLENISH.
+- Tout achat = `OrderRequest` tag `OPS_FEE_ASSET`, avec ReasonCode stable.
 
 - Idempotence via client_order_id dédié.
 
@@ -3653,13 +3671,17 @@ project-root/
 
 - .env.example
 
-- funding_bot_cli.py
+- funding_engine_cli.py
 
-- funding_bot/
+- funding_engine/
 
 - config/
 
 - domain/
+
+- ports/
+
+- adapters/
 
 - data/
 
@@ -3674,6 +3696,8 @@ project-root/
 - risk/
 
 - execution/ (Phase 2+)
+
+- reconciliation/
 
 - state/
 
@@ -3720,7 +3744,8 @@ Conclusion : l’option “produit vendable minimal” seule est insuffisante po
 - Code source non livré au client : image Docker versionnée ou archive `funding-bot-VERSION.tar.zst`.
 - Anti-partage réel : licence liée à `INSTANCE_ID`, cooldown de remplacement, révocation distante.
 - Délivrance automatique après paiement confirmé.
-- Passage live impossible sans paper minimum 48h et confirmation explicite.
+- Passage live impossible sans certification paper propre à la venue et
+  confirmation explicite.
 
 ### 19.2 Discipline GitHub
 
@@ -3756,7 +3781,7 @@ Gates minimum :
 - scan image Docker via Docker Scout ou Trivy ;
 - dépendances pinées ou bornées ;
 - permissions GitHub Actions minimales (`GITHUB_TOKEN` en read par défaut, élévation job par job) ;
-- aucune clé Binance, Supabase, BTCPay, Telegram ou licence dans le repo, les logs CI ou les artefacts.
+- aucune clé de venue, Supabase, BTCPay, Telegram ou licence dans le repo, les logs CI ou les artefacts.
 
 ### 19.5 Docker & packaging client
 
@@ -3877,10 +3902,10 @@ Staging :
 Prod :
 
 - argent réel ;
-- sous-compte Binance dédié ;
+- compte ou sous-compte dédié sur la venue live validée ;
 - clés API séparées ;
 - paramètres hard limits verrouillés ;
-- `MODE=paper` par défaut côté client jusqu’à paper minimum 48h ;
+- `MODE=paper` par défaut jusqu'à certification de l'adapter ;
 - passage live uniquement par confirmation explicite.
 
 ### 19.11 Monitoring, backups & rollback
@@ -3999,7 +4024,8 @@ Phase 6
 
   
 
-- live runner + paper-live 48h + passage live + Telegram + BNB manager + margin guard si dispo
+- live runner + paper-live certifié par venue + passage live + Telegram + fee-asset
+  operations optionnelles + margin guard si disponible
 
   
 
@@ -4751,7 +4777,7 @@ Scénarios à tester :
     
 - solde insuffisant
     
-- manque de BNB pour fees
+- actif de frais venue insuffisant lorsqu'une telle capacité est activée
     
 - latence exchange
     
