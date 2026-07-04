@@ -43,7 +43,7 @@
 
 - avance dans le temps via `Clock` (UTC ms)
 
-- stream ticks depuis dataset (Binance dataset adapter)
+- stream ticks depuis dataset produit par un `VenueAdapter`
 
 - applique exactement le même engine que le live (parité)
 
@@ -51,7 +51,7 @@
 6. **Live runner real-time**
 
 
-- stream ticks en temps réel via API exchange (Binance)
+- stream ticks en temps réel via l'adapter de la venue sélectionnée
 
 - même pipeline, seule la source data change
 
@@ -261,7 +261,7 @@ Sortie : `MARKET_OK / MARKET_DEFENSIVE / MARKET_NO_TRADE` + reasons.
 - PnL plausible
 
 
-29. **Binance broker (live)**
+29. **Venue broker (live, après certification)**
 
 
 - impl réelle `place/cancel/sync`
@@ -276,7 +276,7 @@ Sortie : `MARKET_OK / MARKET_DEFENSIVE / MARKET_NO_TRADE` + reasons.
 30. **Strategy Contract v1 — cash & carry spot/perp**
 
 
-- scope v1 : Binance Spot + Binance USDⓈ-M perpetual
+- scope v1 : spot + perpetual linéaire sur une seule venue certifiée
 
 - construction unique : long spot + short perp
 
@@ -577,7 +577,7 @@ Oui, et c’est précisément l’objectif de l’architecture.
 
 ### 1) Tests sur datasets (backtest)
 
-- Backtest runner lit des datasets (Binance) et avance “dans le temps”
+- Backtest runner lit des datasets normalisés et avance “dans le temps”
 
 - Même pipeline que le live
 
@@ -600,7 +600,7 @@ Condition : dataset doit contenir (au minimum) prix/funding. OI/volume/bid-ask =
 
 - Données live + exécution simulée
 
-- Protocole 48h “zéro crash” avant passage live
+- Protocole paper propre à chaque venue avant passage live
 
 
 ### 3) Passage en réel (live)
@@ -622,7 +622,7 @@ Condition : dataset doit contenir (au minimum) prix/funding. OI/volume/bid-ask =
 
 - Kill switch testé (drawdown)
 
-- Paper test 48h sans crash
+- Paper test sur fenêtre et gates préconfigurés, sans crash
 
 - Logs corrects + replay possible (au moins via logs)
 

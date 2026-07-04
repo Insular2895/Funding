@@ -15,6 +15,8 @@
 
 - **Toute modification de comportement / contrat / convention doit d’abord être écrite dans `SPEC.md`, puis implémentée.**
 
+- **Toute proposition métier ou architecture doit franchir `docs/RESEARCH_BEFORE_CODE.md` avant implémentation.**
+
 - Avant toute campagne Phase 4/5 : **valider le scope dataset** (années, symboles, granularité, source).
 
   
@@ -138,19 +140,21 @@ Si une feature échoue à l’un de ces niveaux :
 
   
 
-### L-1.4 — Structure du repository figée
+### L-1.4 — Structure du repository contractualisée
 
   
 
-La structure du repo doit être créée **avant toute logique métier** :
+La structure cible doit être validée **avant toute logique métier**. Sa création
+physique appartient au premier ticket de Phase 0 :
 
   
 
-`project-root/ ├─ SPEC.md ├─ ROADMAP.md ├─ README.md ├─ .gitignore ├─ .env.example ├─ docs/ │ ├─ STRATEGY_CONTRACT_V1.md │ ├─ DEPLOYMENT_CONTRACT.md │ ├─ IP_PROTECTION_CONTRACT.md │ ├─ VISION.md │ └─ FEATURES.md ├─ pyproject.toml ├─ funding_bot_cli.py ├─ funding_bot/ │ ├─ config/ │ ├─ domain/ │ ├─ data/ │ ├─ features/ │ ├─ scores/ │ ├─ strategy/ │ ├─ risk/ │ ├─ execution/ │ ├─ runners/ │ ├─ observability/ │ └─ state/ ├─ tests/ │ ├─ unit/ │ ├─ integration/ │ └─ e2e/ ├─ runs/ │ ├─ backtests/ │ ├─ reports/ │ ├─ logs/ │ └─ control/ ├─ docker/ └─ infra/`
+`project-root/ ├─ SPEC.md ├─ ROADMAP.md ├─ README.md ├─ .gitignore ├─ .env.example ├─ docs/ │ ├─ DATA_CONTRACT.md │ ├─ VALIDATION_CONTRACT.md │ ├─ RESEARCH_PLAN.md │ ├─ RESEARCH_LIBRARY.md │ ├─ research/venues/ │ └─ contrats specialises ├─ pyproject.toml ├─ funding_engine_cli.py ├─ funding_engine/ │ ├─ config/ │ ├─ domain/ │ ├─ ports/ │ ├─ adapters/ │ ├─ strategy/ │ ├─ risk/ │ ├─ execution/ │ ├─ reconciliation/ │ ├─ runners/ │ ├─ observability/ │ └─ state/ ├─ tests/ │ ├─ contract/ │ ├─ unit/ │ ├─ integration/ │ └─ e2e/ ├─ runs/ ├─ docker/ └─ infra/`
 
   
 
-👉 Cette arborescence est **figée**.
+👉 Cette arborescence est le contrat Phase 0 proposé. Elle devient figée seulement
+après revue de `docs/PHASE_0_READINESS.md`.
 
 Toute extension se fait par ajout de sous-modules, jamais par bricolage.
 
@@ -178,8 +182,6 @@ Chaque commit doit :
 
 Interdit :
 
-  
-
 - commits “fourre-tout”,
 
 - code mort,
@@ -187,6 +189,35 @@ Interdit :
 - TODO non tracés.
 
   
+
+---
+
+### L-1.6 — Gate de recherche avant code
+
+Avant toute logique métier, stratégie, risque, exécution, donnée ou architecture :
+
+- consulter `docs/RESEARCH_SOURCE_MAP.md` et les contrats concernés ;
+- produire une note ou section de PR séparant faits, hypothèses, inférences et
+  décisions proposées ;
+- vérifier les faits changeants dans les sources officielles actuelles ;
+- documenter coûts cachés, modes d'échec et plan de falsification ;
+- obtenir validation explicite avant toute modification de Strategy v1.
+
+Les deux produits futurs documentés dans `docs/FUTURE_PRODUCT_CANDIDATES.md`
+restent hors scope de cette roadmap jusqu'à validation et contrat séparé.
+
+### L-1.7 — Programme de recherche R1-R5
+
+- R1 : six fiches venues officielles sous `docs/research/venues/`.
+- R2 : `docs/DATA_CONTRACT.md`, incluant capabilities, rules et modèles.
+- R3 : `docs/VALIDATION_CONTRACT.md`, datasets et falsification.
+- R4 : architecture low-cost documentée : Python, Docker Compose, SQLite,
+  PostgreSQL optionnel, JSONL, Telegram, sans Kubernetes ni LLM live.
+- R5 : préparation de `pyproject.toml`, arborescence, CLI, tests, environnement et
+  cohérence documentaire.
+
+Les détails et statuts de preuve vivent dans `docs/RESEARCH_PLAN.md`,
+`docs/RESEARCH_LIBRARY.md` et `docs/RESEARCH_SOURCE_MAP.md`.
 
 ---
 
@@ -204,11 +235,15 @@ La Phase -1 est considérée terminée **uniquement si** :
 
 - les conventions de branches sont connues et appliquées,
 
-- la structure du repo est en place,
+- la structure Phase 0 est contractualisée et sa checklist est prête,
 
 - la règle de merge (SPEC 19.8) est acceptée comme **loi du projet**,
 
-- le projet peut être repris par un autre humain ou une autre IA **sans ambiguïté**.
+- le projet peut être repris par un autre humain ou une autre IA **sans ambiguïté**,
+- la stratégie et les contrats sont venue-neutral,
+- les fiches R1-R5, DATA_CONTRACT et VALIDATION_CONTRACT sont présentes,
+- les inconnues sont marquées `not_yet_verified`, sans fallback implicite,
+- la checklist R5 est explicitement approuvée avant création de logique métier.
 
   
 
@@ -757,7 +792,8 @@ Tests unitaires :
 
 - **Commandes opérateur terminal** : `risk_off / stop / pause_entries / resume` + persistance + audit
 
-- **Base “ops” BNB** (squelette), sans obligation live en Phase 2
+- **Base venue fee-asset operations** (squelette optionnel), sans obligation live
+  en Phase 2
 
 - **Tests d’intégration obligatoires** (idempotence/recovery/kill switch)
 
@@ -965,13 +1001,14 @@ Tests d’intégration :
   
   
 
-#### P2.8 Ops BNB (squelette, Phase 2)
+#### P2.8 Venue fee-asset operations (squelette optionnel)
 
   
 
 - Structure + hooks :
 
-- `bnb_manager.maybe_replenish(...)` retourne soit vide soit `OrderRequest(tag=OPS_BNB)`
+- `fee_asset_manager.maybe_replenish(...)` retourne soit vide soit
+  `OrderRequest(tag=OPS_FEE_ASSET)`
 
 - Pas d’exigence d’achat réel en Phase 2 (juste plumbing + idempotence + logs)
 
@@ -1059,7 +1096,7 @@ Tests d’intégration :
 
 - **OPEN / CLOSE / ROTATE en paper** (end-to-end : orders → acks/fills → PortfolioState)
 
-- **Strategy Contract v1 implémenté** : Binance Spot + USDⓈ-M perp, long spot + short perp, hedge ratio 1.0
+- **Strategy Contract v1 implémenté** : spot + perp linéaire sur une venue certifiée, long spot + short perp, hedge ratio 1.0
 
 - **Opportunity** carry / cash&carry nette, déterministe, testable, conforme SPEC 3.11
 
@@ -1761,7 +1798,7 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-## 7) Phase 6 — Live runner + paper-live + Telegram + BNB manager (passage réel sans changer le core)
+## 7) Phase 6 — Live runner + paper certification + Telegram (sans changer le core)
 
   
 
@@ -1769,15 +1806,17 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-- **Binance live DataSource + Broker** conformes aux **mêmes contrats** (SPEC §6.2 / §6.3)
+- **Venue live DataSource + Broker** conformes aux mêmes contrats et certifiés en paper pour cette venue
 
-- **Paper-live 48h** (données live + exécution paper) **sans crash** + restart-safe
+- **Paper-live propre à la venue** sur une fenêtre préconfigurée couvrant plusieurs
+  cycles de funding, sans crash et restart-safe
 
 - **Passage live** (execution réelle) **sans modifier le core engine** (seul `Broker` change)
 
 - **Telegram pilotage** (contrat commandes + audit) (SPEC §15)
 
-- **BNB fees manager** opérationnel (OPS séparées, idempotence) (SPEC §3.10 + §11)
+- **Venue fee-asset operations** uniquement si la venue le requiert, OPS séparées
+  et idempotentes
 
 - **Margin guard** si le broker expose la capability (SPEC §9.1)
 
@@ -1819,7 +1858,7 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-#### P6.2 Paper-live 48h (données live + broker paper)
+#### P6.2 Certification paper par venue (données live + broker paper)
 
   
 
@@ -1829,7 +1868,7 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
 - dataset live streamé, fills simulés via paper broker
 
-- Critères 48h (obligatoires) :
+- Critères de la fenêtre de certification (obligatoires et fixés avant le run) :
 
 - **0 crash**
 
@@ -1877,7 +1916,7 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-#### P6.4 BNB manager (OPS fees) — activé
+#### P6.4 Venue fee-asset operations — optionnelles
 
   
 
@@ -1885,7 +1924,8 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
 - check balances
 
-- place ordre OPS_BNB (SPOT) si sous `bnb_min_balance`
+- place un ordre `OPS_FEE_ASSET` seulement si la capability et la configuration
+  validée l'exigent
 
 - idempotence via `client_order_id` dédié + ledger
 
@@ -1945,11 +1985,12 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-- **Paper-live 48h validé** (preuves : logs + replay + ledger sans doublons + reboot OK)
+- **Certification paper venue validée** (preuves : logs + replay + ledger sans
+  doublons + reboot OK + cycles funding couverts)
 
 - Telegram opérationnel et audité
 
-- BNB manager opérationnel et idempotent
+- fee-asset operations, si activées, opérationnelles et idempotentes
 
 - Passage live effectué **sans modification du core engine** (seul broker/execution_mode change)
 
@@ -2040,8 +2081,8 @@ Objectif : reboot-safe + audit conservé.
   - `chmod +x install.sh && ./install.sh`
 - `install.sh` demande :
   - `LICENSE_KEY`
-  - `BINANCE_API_KEY`
-  - `BINANCE_API_SECRET`
+  - `VENUE_API_KEY`
+  - `VENUE_API_SECRET`
   - Telegram optionnel
 - `install.sh` génère `INSTANCE_ID`, écrit `.env`, lance `docker compose up -d`.
 
@@ -2127,7 +2168,7 @@ Le `/v1/verify` ne doit jamais dépendre d’un email lent ou d’un webhook blo
 
 - **Local** : docker-compose, `.env`, replay/paper.
 - **Staging** : même topologie que prod, paper 24/7, alerting actif.
-- **Prod** : sous-compte Binance dédié, clés séparées, paramètres verrouillés.
+- **Prod** : compte ou sous-compte dédié sur la venue validée, clés séparées, paramètres verrouillés.
 - Passage live :
   - `MODE=paper` par défaut ;
   - `PAPER_MIN_SECONDS=172800` ;

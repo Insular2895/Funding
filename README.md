@@ -1,4 +1,4 @@
-# Funding Bot
+# Funding Arbitrage Engine
 
 <p align="center">
   <img alt="Funding Bot animated banner" src="assets/funding-bot-banner.svg" width="100%">
@@ -17,15 +17,22 @@
 
 ---
 
-Funding Bot est concu comme un moteur de decision vendable, reproductible et audit-ready. Le projet vise une strategie de carry / cash & carry sur contrats perpetuals, avec une contrainte centrale : **backtest, paper-live et live doivent partager exactement le meme pipeline metier**.
+Le produit est un **Single Exchange Spot/Perpetual Funding Arbitrage Engine**,
+vendable, reproductible et audit-ready. Le repository repart d'une feuille blanche :
+il ne corrige pas l'ancien bot. Backtest, paper-live et live doivent partager
+exactement le meme pipeline metier.
 
 La strategie v1 est maintenant figée côté contrat produit :
 
 ```text
-Binance Spot long + Binance USD-M perpetual short
+selected venue spot long + same-venue linear perpetual short
 ```
 
-Le bot ne cherche pas a predire le prix. Il cherche a capter un funding positif net, uniquement si les couts, le slippage, le basis, la liquidite et le risque de marge laissent un edge conservateur.
+Le moteur ne connait aucun exchange. Un `VenueAdapter` lui fournit des donnees et
+regles normalisees. Il cherche un funding positif net uniquement si fees,
+slippage, basis, funding-flip, liquidite, volatilite et safety buffer laissent un
+edge conservateur. Binance est un premier adapter de recherche/replay/paper, pas
+une cible live francaise presumee.
 
 Seules trois implementations peuvent changer selon le mode :
 
@@ -48,8 +55,21 @@ Tout le reste reste commun : features, scores, market filter, risk, decision, le
 | [`docs/IP_PROTECTION_CONTRACT.md`](docs/IP_PROTECTION_CONTRACT.md) | Contrat anti-copie / anti-reverse : source absent, coeur compile, watermark, licence online et revocation. |
 | [`docs/VISION.md`](docs/VISION.md) | Vision produit et doctrine harmonisees avec le contrat v1. |
 | [`docs/FEATURES.md`](docs/FEATURES.md) | Inventaire fonctionnel par couches, incluant les features strategy v1. |
+| [`docs/RESEARCH_BEFORE_CODE.md`](docs/RESEARCH_BEFORE_CODE.md) | Gate obligatoire pour sourcer, challenger et valider une proposition avant de coder. |
+| [`docs/RESEARCH_SOURCE_MAP.md`](docs/RESEARCH_SOURCE_MAP.md) | Carte d'activation des sources par question de recherche et d'implementation. |
+| [`docs/RESEARCH_PLAN.md`](docs/RESEARCH_PLAN.md) | Programme R1-R5 et livrables de recherche avant Phase 0. |
+| [`docs/RESEARCH_LIBRARY.md`](docs/RESEARCH_LIBRARY.md) | Bibliotheque officielle et workflow PDF vers Markdown vers fiches. |
+| [`docs/DATA_CONTRACT.md`](docs/DATA_CONTRACT.md) | Contrats normalises et frontiere `VenueAdapter`. |
+| [`docs/VALIDATION_CONTRACT.md`](docs/VALIDATION_CONTRACT.md) | Validation scientifique, paper certification et gates live. |
+| [`docs/PHASE_0_READINESS.md`](docs/PHASE_0_READINESS.md) | Checklist bloquante avant le premier skeleton. |
+| [`docs/research/venues/`](docs/research/venues/) | Fiches officielles et limites par venue. |
+| [`docs/FUTURE_PRODUCT_CANDIDATES.md`](docs/FUTURE_PRODUCT_CANDIDATES.md) | Deux pistes produit futures conservees hors scope et en attente de validation. |
 
 > Toute modification de comportement, d'interface ou de convention doit d'abord etre ecrite dans `SPEC.md`, puis seulement implementee.
+>
+> Toute proposition de modification doit aussi franchir le gate
+> [`Research Before Code`](docs/RESEARCH_BEFORE_CODE.md) : les sources sont consultees,
+> les hypotheses et risques sont explicites, puis le contrat est valide avant le code.
 
 ## Doctrine
 
@@ -62,6 +82,8 @@ Tout le reste reste commun : features, scores, market filter, risk, decision, le
 | **ReasonCodes stables** | Chaque `HOLD`, `SKIP`, entree, sortie ou kill switch doit etre explicable par un code stable. |
 | **Survie avant PnL** | Le produit optimise d'abord la robustesse, l'exposition, l'auditabilite et la capturabilite du funding. |
 | **Strategy v1 stricte** | Long spot + short perp uniquement, pas de funding negatif, pas de jambe seule volontaire. |
+| **Venue-neutral** | La strategie ne connait aucune venue ; capacites et regles restent dans l'adapter. |
+| **Research first** | Une ressource pertinente est analysee et reliee avant le code qui en depend. |
 
 ## Pipeline Cible
 
@@ -112,18 +134,23 @@ Funding/
 │   ├── DEPLOYMENT_CONTRACT.md
 │   ├── IP_PROTECTION_CONTRACT.md
 │   ├── VISION.md
-│   └── FEATURES.md
+│   ├── FEATURES.md
+│   ├── RESEARCH_PLAN.md
+│   ├── RESEARCH_LIBRARY.md
+│   ├── DATA_CONTRACT.md
+│   ├── VALIDATION_CONTRACT.md
+│   └── research/venues/
 ├── pyproject.toml
-├── funding_bot_cli.py
-├── funding_bot/
+├── funding_engine_cli.py
+├── funding_engine/
 │   ├── config/
 │   ├── domain/
-│   ├── data/
-│   ├── features/
-│   ├── scores/
+│   ├── ports/
+│   ├── adapters/
 │   ├── strategy/
 │   ├── risk/
 │   ├── execution/
+│   ├── reconciliation/
 │   ├── runners/
 │   ├── observability/
 │   └── state/
@@ -144,7 +171,7 @@ Funding/
 
 | Phase | Objectif | Definition of Done |
 |---|---|---|
-| **-1** | Structure repo, workflow Git, discipline de merge | `main` stable, branches conventionnees, structure figee, merge rule acceptee. |
+| **-1** | Recherche, contrats, structure et gouvernance | R1-R5 documentes, venues cartographiees, contrats data/validation coherents, checklist Phase 0 acceptee. |
 | **0** | Skeleton + vertical slice | Premier pipeline end-to-end executable et teste. |
 | **1** | Market safety verrouillee | Funding schedule, cfg-only, rule of gold, logs/replay stables. |
 | **2** | Execution + ledger | Paper broker, idempotence, recovery, kill switch, detection multi-leg. |
@@ -171,7 +198,9 @@ Avant merge vers `main`, une feature doit avoir ete testee :
 
 ## Statut
 
-Le repository est actuellement en **Phase -1** : specification, structure et discipline de travail. Aucune logique metier ne doit etre ajoutee tant que la base repo n'est pas propre, controlee et reversible.
+Le repository est actuellement en **Phase -1**. Aucune logique metier ne doit etre
+ajoutee avant validation explicite des recherches R1-R5, des contrats, de la
+coherence documentaire et de la checklist de preparation Phase 0.
 
 ---
 
