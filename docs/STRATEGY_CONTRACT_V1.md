@@ -1,5 +1,7 @@
 # Strategy Contract v1 — Cash & Carry Spot/Perp
 
+> Révision 2026-12-10 : la V1 n'est plus Binance-only. Les faits/source Binance historiques ci-dessous ne valent que pour le profil concerné ; chaque venue exige sa propre preuve. Voir [contrat adaptateurs](EXCHANGE_ADAPTER_CONTRACT.md) et [audit intégrations](RESEARCH_INTEGRATION_AUDIT.md).
+
 Statut : document de traçabilité harmonisé. Les règles validées et intégrées vivent désormais dans `SPEC.md` section `3.11`. Les seuils marqués `null` ou `À calibrer` restent à décider par backtest/paper-live.
 
 Objectif : transformer la vision "cash & carry funding" en règles décidables, testables et auditables, avec une séparation stricte entre :
@@ -16,11 +18,11 @@ Ce document ne promet pas de rentabilité. Il définit les conditions minimales 
 
 | Sujet | Recommandation v1 | Statut |
 |---|---|---|
-| Exchange | Binance uniquement | Intégré SPEC v1 |
-| Marchés | Spot + USDⓈ-M perpetual | Intégré SPEC v1 |
+| Exchange | Multi-adapter, chaque position same-venue | Direction V1 approuvée ; aucune venue live validée |
+| Marchés | Spot + perpetual linéaire, unités/settlement compatibles | Intégré SPEC v1 |
 | Construction | Long spot + short perp | Validé / intégré |
 | Direction funding | Ouvrir seulement sur funding positif net | Intégré SPEC v1 |
-| Hedge | `hedge_ratio = 1.0` en notionnel USD | Intégré SPEC v1 |
+| Hedge | Cible 1.0 en unités du sous-jacent pour linéaires ; métrique notionnelle diagnostic | Correction proposée, à valider avant code |
 | Leverage | Faible, `1x` à `2x` au départ | Recommandé, seuil à calibrer |
 | Margin | Isolated margin par position perp, avec buffer strict | Recommandé, policy à valider avant live |
 | Entry market mode | `MARKET_OK` uniquement en v1 | Intégré SPEC v1 |
@@ -206,18 +208,20 @@ La stratégie v1 est strictement :
 Long spot + short USDⓈ-M perpetual
 ```
 
-Pour un symbole `BASEUSDT` :
+Exemple de paire admissible (même venue, actif sous-jacent identique, unité normalisée) :
 
 ```text
 spot_leg:
-  venue: Binance Spot
+  venue: configured_venue
+  product: spot
   side: BUY
   asset: BASE
 
 perp_leg:
-  venue: Binance USDⓈ-M Futures
+  venue: configured_venue
+  product: linear_perpetual
   side: SELL / SHORT
-  contract: BASEUSDT perpetual
+  contract: verified_instrument_id
 ```
 
 Objectif :
@@ -263,9 +267,12 @@ Le funding négatif n'est pas exploité en v1. Si le funding devient négatif ap
 Hedge v1 :
 
 ```text
-hedge_ratio = abs(perp_notional_usd) / spot_notional_usd
+hedge_ratio_notional = abs(perp_notional_usd) / spot_notional_usd
+# Proposition : hedge delta en unités normalisées, à valider avant implémentation
+hedge_ratio_base_units = abs(perp_delta_base) / spot_base_units
 target_hedge_ratio = 1.0
-hedge_drift_pct = abs(spot_notional_usd - abs(perp_notional_usd)) / target_notional_usd
+residual_delta_base = spot_base_units + signed_perp_delta_base
+hedge_drift_pct = abs(residual_delta_base) / target_base_units
 ```
 
 Règles :
@@ -332,7 +339,8 @@ Ne pas ouvrir parce que le funding est "positif". Ouvrir seulement si l'espéran
 
 ```text
 expected_funding_gross_usd =
-    abs(perp_notional_usd) * conservative_expected_funding_rate
+    sum(expected_perp_notional_usd[k] * conservative_expected_funding_rate[k]
+        for k in eligible_settlements_in_holding_horizon)
 
 roundtrip_fees_usd =
     spot_entry_fee_usd
@@ -671,10 +679,10 @@ Les exits économiques respectent min_hold sauf edge négatif persistant.
 Un symbole est tradable seulement si :
 
 ```text
-spot BASEUSDT status == TRADING
-perp BASEUSDT status == TRADING
+spot verified_instrument_id status == TRADING
+linear perp verified_instrument_id status == TRADING
 same base asset
-quote/margin asset compatible USDT
+quote/margin/settlement asset compatible, FX observable, règles venue vérifiées
 funding history disponible
 funding schedule validé
 exchange filters chargés
@@ -689,8 +697,8 @@ not in delist schedule
 Recommandation de départ :
 
 ```text
-Commencer avec BTCUSDT et ETHUSDT.
-Ajouter SOLUSDT seulement après validation liquidité, historique et comportement funding.
+Commencer avec les paires BTC et ETH autorisées et liquides (quote selon venue).
+Ajouter SOL seulement après validation liquidité, historique et comportement funding.
 ```
 
 Ne pas démarrer avec des microcaps. Les hauts funding sur microcaps sont souvent compensés par spread, slippage, liquidité, risque de squeeze et risque de delist.
@@ -766,13 +774,15 @@ Les valeurs exactes doivent être choisies après premiers backtests exploratoir
 ```yaml
 strategy:
   version: "cash_carry_spot_perp_v1"
-  exchange_scope: "binance_only"
-  spot_connector: "binance_spot"
-  perp_connector: "binance_usdm"
+  exchange_scope: "same_venue_multi_adapter"
+  spot_connector: "<configured_spot_adapter>"
+  perp_connector: "<configured_linear_perp_adapter>"
   allowed_construction: "long_spot_short_perp"
   hedge_ratio_target: 1.0
-  max_hedge_drift_warn_pct: 0.25
-  max_hedge_drift_hard_pct: 0.75
+  hedge_metric: base_units  # proposition à valider
+  expected_holding_events: null  # à calibrer
+  max_hedge_drift_warn_pct: null  # migration unités, à calibrer
+  max_hedge_drift_hard_pct: null  # migration unités, à calibrer
 
 funding:
   require_positive_expected_funding: true
@@ -911,3 +921,12 @@ Les `null` sont intentionnels : ils doivent être décidés ou calibrés, jamais
 3. Valider `isolated margin` plutôt que cross margin avant live.
 4. Calibrer le protocole no-trade autour funding event.
 5. Définir les gates pass/fail chiffrés après premiers backtests exploratoires.
+
+
+## 17) Clarifications économiques à valider avant implémentation
+
+- Une position V1 reste sur une seule venue. Le compte spot et le compte dérivés doivent être compatibles et autorisés ; aucun transfert automatique cross-venue. Capital et marge ne sont jamais fongibles implicitement. V2 comparaison globale read-only ; V3 cross-venue/perp-perp hors scope.
+- Le signe normalisé du taux est positif quand longs paient shorts ; paiement réalisé signé en devise de règlement et converti au FX point-in-time ; pas de double règlement. L'observation indicative, le schedule et le settlement sont distincts.
+- Pour des contrats linéaires, notional hedge et delta hedge divergent si le basis diffère. Exemple spot 100, perp 105, notionnels 10 000 : long 100 unités, short 95,238095 unités, delta résiduel 4,761905. La couverture candidate se mesure en unités base corrigées du multiplicateur ; la marge et le basis restent surveillés séparément. Ne pas réutiliser les anciens seuils sans vérifier unités et %. Contrats inverses/quanto hors V1.
+- Horizon H explicite : somme des paiements conservateurs attendus durant H contre frais/slippage round-trip, buffer et pénalités ; prochain règlement != horizon total. Ne pas interpréter ce score comme PnL réalisé ; coût du capital et FX explicites. Min-hold économique cohérent avec horizon, pas d'obligation de conserver une exposition dangereuse ; revoir double comptage éventuel des coûts.
+- Lifecycle guard : bloquer nouvelles entrées si statut, calendrier, droits ou metadata critiques inconnus ; retrait annoncé implique analyse de sortie sécurisée, preuve et ReasonCode, pas d'ordre aveugle déclenché par un titre. Crowding factors Godzilla : seulement candidats après ablation.

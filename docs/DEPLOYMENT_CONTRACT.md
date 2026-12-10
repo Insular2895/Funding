@@ -1,5 +1,7 @@
 # Deployment Contract
 
+> Révision 2026-12-10 : déploiement par profil venue / entité / compte / produit. La distribution commerciale ne garantit pas l'accès aux dérivés ; installation paper/read-only par défaut. Chaque profil live doit passer les gates du [contrat adaptateurs](EXCHANGE_ADAPTER_CONTRACT.md). Aucun changement de pays, proxy ou type de compte pour contourner les règles.
+
 Version : 1.0
 Statut : contrat de déploiement cible, à appliquer avant argent réel.
 
@@ -139,8 +141,8 @@ chmod +x install.sh
 `install.sh` demande :
 
 - `LICENSE_KEY`
-- `BINANCE_API_KEY`
-- `BINANCE_API_SECRET`
+- `<VENUE>_API_KEY` (si requis)
+- `<VENUE>_API_SECRET` (si requis)
 - `TELEGRAM_BOT_TOKEN` optionnel
 - `TELEGRAM_CHAT_ID` optionnel
 
@@ -302,7 +304,7 @@ Politique backup :
 
 ### 9.3 Prod
 
-- sous-compte Binance dédié ;
+- compte/sous-compte dédié par venue et entité éligibles ;
 - API keys prod séparées ;
 - hard limits verrouillés ;
 - `MODE=paper` par défaut ;
@@ -402,3 +404,11 @@ Produit vendable minimal
 + CI/security/ops stricts
 = déploiement solide
 ```
+
+
+## 14) Déploiement multi-venue et dépendances
+
+- Configuration explicite `VENUE_ID`, `VENUE_ENTITY_ID`, `ACCOUNT_PROFILE_ID`, `ADAPTER_ID`, `MODE=paper`. Secrets distincts par compte/venue, scopes minimaux, aucun retrait automatique, passphrase/signature optionnelle selon adaptateur ; jamais dans logs/artefacts/support. Exemple `.env` sans credentials ni endpoint Binance par défaut. Validation des endpoints officiels et de la région/entité.
+- Ledger, journaux, run manifests et accès client isolés et namespacés ; aucun capital implicitement mutualisé entre venues. Redémarrage : statut droits/metadata frais, réconciliation ordres/fills/balances/marge, aucune nouvelle entrée si inconnu. Lifecycle monitor et contrôle entitlement réévalués périodiquement. Stopper les nouvelles entrées si retrait d'autorisation ; procédure opérateur conforme pour exposition existante, pas de contournement.
+- NautilusTrader : candidat technique uniquement, vérifier version/licence LGPL-3.0 et obligations de linking, redistribution, avis, source des modifications et possibilité de remplacement selon architecture avant distribution Docker ; alternatives SDK officiel. D-Tale/Alphalens/QuantStats et autres outils de recherche ne doivent pas être embarqués dans le runtime client sans nécessité démontrée et revue de licence. SBOM, pin exact, scan CVE, vérification des dépendances transitives et preuve de build.
+- Paper 48h minimum par profil, tests de reboot et isolation, comparaison funding/fees et marge ; activation live explicite uniquement après revue de données et conformité. Les résultats d'un profil ne valident pas automatiquement un autre.

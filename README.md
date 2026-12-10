@@ -1,5 +1,7 @@
 # Funding Bot
 
+> **Direction produit (10 décembre 2026)** — V1 multi-exchange indépendante, positions cash & carry same-venue. Pas de dépendance Binance ni d'exchange live présélectionné. [Contrat adaptateurs](docs/EXCHANGE_ADAPTER_CONTRACT.md) · [Audit bibliothèques et protocole de validation](docs/RESEARCH_INTEGRATION_AUDIT.md). Dépôt documentaire : les fonctionnalités décrites sont des cibles, pas un bot opérationnel.
+
 <p align="center">
   <img alt="Funding Bot animated banner" src="assets/funding-bot-banner.svg" width="100%">
 </p>
@@ -22,7 +24,7 @@ Funding Bot est concu comme un moteur de decision vendable, reproductible et aud
 La strategie v1 est maintenant figée côté contrat produit :
 
 ```text
-Binance Spot long + Binance USD-M perpetual short
+Long spot + short perpetual linéaire sur la même venue éligible
 ```
 
 Le bot ne cherche pas a predire le prix. Il cherche a capter un funding positif net, uniquement si les couts, le slippage, le basis, la liquidite et le risque de marge laissent un edge conservateur.

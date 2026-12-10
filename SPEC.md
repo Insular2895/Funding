@@ -1,5 +1,7 @@
 # SPEC.md — Funding Bot (source de vérité)
 
+> **Révision documentaire 2026-12-10 — V1 multi-venues (same-venue).** Le choix produit est un core exchange-agnostic, sans plateforme imposée. Le contrat détaillé [EXCHANGE_ADAPTER_CONTRACT.md](docs/EXCHANGE_ADAPTER_CONTRACT.md) fait partie du SPEC et précise les interfaces, les unités, les capacités et les gates. Le [rapport d'audit des intégrations](docs/RESEARCH_INTEGRATION_AUDIT.md) distingue décisions, candidats et tests non exécutés. Les références Binance restantes sont des exemples historiques ou des options propres à cet adaptateur, jamais des règles universelles. Aucune venue n'est activée par défaut en live. Les corrections de conventions hedge/horizon sont proposées pour validation avant implémentation ; aucun seuil non calibré n'est promu.
+
   
 
 ## 0) Statut du document
@@ -408,10 +410,10 @@ Le contrat stratégique v1 est canonique. La traçabilité détaillée des sourc
 
 La stratégie v1 est strictement :
 
-- exchange cible : Binance ;
-- marchés : Binance Spot + Binance USDⓈ-M perpetual ;
+- exchange cible : aucune venue imposée ; profil vérifié par venue, entité, résidence, catégorie de client et produit ;
+- marchés : Spot + perpetual linéaire sur une même venue éligible ;
 - construction : **long spot + short perpetual** ;
-- hedge cible : `hedge_ratio_target = 1.0` en notionnel USD ;
+- hedge : cible historique notionnelle 1.0, à corriger avant implémentation vers couverture en unités normalisées du sous-jacent (voir §3.11.7 et contrat adaptateurs) ;
 - exploitation : uniquement du funding positif net ;
 - aucune stratégie funding négatif, cross-exchange, DEX/CEX, perp/perp ou short spot en v1.
 
@@ -439,7 +441,8 @@ Formule contractuelle :
 
 ```text
 expected_funding_gross_usd =
-    abs(perp_notional_usd) * conservative_expected_funding_rate
+    sum(expected_perp_notional_usd[k] * conservative_expected_funding_rate[k]
+        for k in eligible_settlements_in_holding_horizon)
 
 roundtrip_fees_usd =
     spot_entry_fee_usd
@@ -474,7 +477,7 @@ expected_net_edge_usd >= cfg.min_expected_net_edge_usd
 expected_net_edge_bps >= cfg.min_expected_net_edge_bps
 ```
 
-Le funding attendu doit être conservateur. Il ne doit pas être un simple `current_funding_rate` non haircuté.
+Le funding attendu doit être conservateur. Il ne doit pas être un simple `current_funding_rate` non haircuté. Le calcul est défini sur un horizon explicite H (nombre de règlements et échéance), connu à t, cohérent avec le min-hold économique. Distinguer estimation du prochain paiement, cumul attendu, financement encaissé et coût aller-retour ; ne jamais extrapoler mécaniquement un taux instantané. Le choix de H et du modèle conservateur reste à calibrer. Les pénalités de risque ne sont pas des dépenses comptables réalisées.
 
 #### 3.11.4 Entry rules v1
 
@@ -554,9 +557,13 @@ Chaque transition doit être loguée avec ReasonCode stable.
 Définition :
 
 ```text
-hedge_ratio = abs(perp_notional_usd) / spot_notional_usd
-hedge_drift_pct =
-    abs(spot_notional_usd - abs(perp_notional_usd)) / target_notional_usd
+hedge_ratio_notional = abs(perp_notional_usd) / spot_notional_usd
+hedge_drift_notional = abs(spot_notional_usd - abs(perp_notional_usd)) / target_notional_usd
+# Proposition à valider avant Phase 2, pour contrats linéaires uniquement :
+hedge_ratio_base_units = abs(perp_delta_base) / spot_base_units
+residual_delta_base = spot_base_units + signed_perp_delta_base
+residual_delta_usd = residual_delta_base * spot_reference_price_usd
+hedge_drift_pct = abs(residual_delta_base) / target_base_units
 ```
 
 Règles :
@@ -1093,7 +1100,9 @@ MarketTick
 
 - symbol: str
 
-- venue: str (ex: BINANCE_FUTURES, BINANCE_SPOT)
+- venue: str (identifiant de venue stable, distinct de product_type et account_id)
+- instrument_id: InstrumentKey (venue + product_type + venue_symbol + contract_version)
+- event_ts, received_ts, available_ts, metadata_version, quote_currency, settle_currency
 
 - mark_price: Optional[float]
 
@@ -1107,7 +1116,8 @@ MarketTick
 
 - open_interest: Optional[float]
 
-- funding_rate: Optional[float] (uniquement aux funding events)
+- funding_rate: Optional[float] (taux réalisé au règlement uniquement, compatibilité)
+- funding_observation: Optional[FundingRateObservation] (taux indicatif connu à available_ts, distinct du règlement)
 
 - meta: dict (source, is_funding_event, schedule_id, data_quality)
 
@@ -1117,9 +1127,10 @@ FundingSchedule
 
   
 
-- interval_hours: int (1|4|8)
+- interval_seconds: int | None (valeur venue, pas de liste fixe ; historique versionné)
+- next_event_ts_utc_ms, effective_from, source, version ; timestamps explicites si schedule irrégulier
 
-- event_hours_utc: list[int] (triée, unique)
+- event_hours_utc: list[int] (optionnel, seulement si calendrier fixe documenté)
 
 - timezone: "UTC" (figé)
 
@@ -1623,7 +1634,7 @@ Ordre strict, figé :
 
 8. decision = decision_engine.decide(...)
 
-9. ops_pre = bnb_manager.maybe_replenish(...) (si enabled, si permission OK)
+9. ops_pre = fee_asset_manager.maybe_replenish(...) (si enabled, capability confirmée et permission OK)
 
 10. execution.apply(decision + ops_pre) via broker+ledger (si !dry-run)
 
@@ -1643,7 +1654,7 @@ Ordre strict, figé :
 
   
 
-### 8.1 Funding schedules (1h / 4h / 8h) — règle exacte
+### 8.1 Funding schedules (venue-specific, versionnés) — règle exacte
 
   
 
@@ -1659,7 +1670,7 @@ Ordre strict, figé :
 
   
 
-- `funding_interval_hours`: `1 | 4 | 8`
+- `funding_interval_hours`: durée positive documentée (1/2/4/8 h illustratifs, pas une liste fermée) ; préférer interval_seconds
 
 - `funding_event_hours_utc`: `list[int]` **dérivée automatiquement** de `funding_interval_hours` et validée (triée, unique)
 
@@ -1669,7 +1680,7 @@ Ordre strict, figé :
 
   
 
-- `funding_schedule_by_symbol`: `dict[str, FundingSchedule]`
+- `funding_schedule_by_symbol`: `dict[InstrumentKey, FundingSchedule]` (nom historique ; clé venue/instrument/version)
 
 - `funding_event_hours_utc` est alors **défini par symbole** (via `FundingSchedule.event_hours_utc`)
 
@@ -1723,7 +1734,7 @@ Ordre strict, figé :
 
 - `run_mode`: `RunMode`
 
-- `symbols_universe`: `list[str]`
+- `symbols_universe`: `list[InstrumentPairKey]` (chaque paire contient venue + spot + perp + version)
 
 - `cycle_interval_sec`: `int` (live uniquement, `>= 1`)
 
@@ -1737,13 +1748,13 @@ Ordre strict, figé :
 
 - si `funding_schedule_mode == "fixed"` :
 
-- `funding_interval_hours`: `1 | 4 | 8`
+- `funding_interval_hours`: durée positive documentée (1/2/4/8 h illustratifs, pas une liste fermée) ; préférer interval_seconds
 
 - `funding_event_hours_utc`: `list[int]` **dérivée/validée** (pas de valeur “globale” imposée)
 
 - si `funding_schedule_mode == "per_symbol"` :
 
-- `funding_schedule_by_symbol`: `dict[str, FundingSchedule]` (obligatoire)
+- `funding_schedule_by_symbol`: `dict[InstrumentKey, FundingSchedule]` (nom historique ; clé venue/instrument/version) (obligatoire)
 
 - chaque `FundingSchedule.event_hours_utc` doit être trié + unique
 
@@ -1786,11 +1797,14 @@ Ordre strict, figé :
 **Strategy Contract v1**
 
 - `strategy.version`: `"cash_carry_spot_perp_v1"`
-- `strategy.exchange_scope`: `"binance_only"`
-- `strategy.spot_connector`: `"binance_spot"`
-- `strategy.perp_connector`: `"binance_usdm"`
+- `strategy.exchange_scope`: `"same_venue_multi_adapter"`
+- `strategy.spot_connector`: `"<configured_spot_adapter>"`
+- `strategy.perp_connector`: `"<configured_linear_perp_adapter>"`
 - `strategy.allowed_construction`: `"long_spot_short_perp"`
-- `strategy.hedge_ratio_target`: `1.0`
+- `strategy.hedge_ratio_target`: `1.0` (convention explicite à valider : base units pour linéaires)
+- `strategy.hedge_metric`: `base_units` (proposé ; migration des seuils obligatoire)
+- `strategy.expected_holding_events`: null (à calibrer)
+- `venues`: liste explicite de profils ; aucune venue live par défaut
 - `strategy.max_hedge_drift_warn_pct`
 - `strategy.max_hedge_drift_hard_pct`
 
@@ -1876,7 +1890,7 @@ Ordre strict, figé :
 
 #### **Universe & rotation**
 
-- `symbols_universe: list[str]`  
+- `symbols_universe: list[InstrumentPairKey]`  
     Univers de paires autorisées (input explicite, pas d’auto-découverte implicite).
     
 - `max_symbols_held: int`  
@@ -2171,7 +2185,7 @@ Règles :
 
   
 
-## 12) BNB fees manager (Binance)
+## 12) Fee asset manager optionnel — exemple historique BNB (Binance uniquement)
 
   
 
@@ -2179,7 +2193,7 @@ Règles :
 
   
 
-Maintenir une réserve de BNB pour réduire les frais, sans polluer la stratégie.
+Maintenir une réserve de fee asset uniquement lorsque la venue, le compte et le produit supportent cette option et que le bénéfice net est prouvé. Désactivé par défaut ; le cas BNB ci-dessous ne s’applique qu’au profil Binance éligible. Ne pas acheter d’actif de frais sans capability et autorisation.
 
   
 
@@ -3732,7 +3746,7 @@ Gates minimum :
 - scan image Docker via Docker Scout ou Trivy ;
 - dépendances pinées ou bornées ;
 - permissions GitHub Actions minimales (`GITHUB_TOKEN` en read par défaut, élévation job par job) ;
-- aucune clé Binance, Supabase, BTCPay, Telegram ou licence dans le repo, les logs CI ou les artefacts.
+- aucune clé exchange, Supabase, BTCPay, Telegram ou licence dans le repo, les logs CI ou les artefacts.
 
 ### 19.5 Docker & packaging client
 
@@ -3853,7 +3867,7 @@ Staging :
 Prod :
 
 - argent réel ;
-- sous-compte Binance dédié ;
+- compte/sous-compte dédié par venue et entité éligibles ;
 - clés API séparées ;
 - paramètres hard limits verrouillés ;
 - `MODE=paper` par défaut côté client jusqu’à paper minimum 48h ;
@@ -3975,7 +3989,7 @@ Phase 6
 
   
 
-- live runner + paper-live 48h + passage live + Telegram + BNB manager + margin guard si dispo
+- live runner + paper-live 48h par profil + passage live après gates + Telegram + fee asset manager si applicable + margin guard obligatoire pour live
 
   
 
@@ -4727,7 +4741,7 @@ Scénarios à tester :
     
 - solde insuffisant
     
-- manque de BNB pour fees
+- manque d’actif de frais (si applicable)
     
 - latence exchange
     
@@ -5075,3 +5089,14 @@ Le moteur final reste :
 - reproductible
     
 - cfg-only
+
+
+## Addendum normatif — intégration multi-venues et gates (2026-12-10)
+
+- V1 : même core, plusieurs adaptateurs possibles, une paire spot/perp linéaire sur la même venue par position. Première venue choisie uniquement après preuve d’éligibilité et disponibilité des données ; tester deux profils synthétiques différents avant promotion d’un adaptateur. V2 : scanner global en lecture seule et comparaison économique ; V3 : cross-venue/perp-perp séparé, hors périmètre actif.
+- `FundingRateObservation` n’est jamais `FundingSettlement`. Le champ historique `tick.funding_rate` reste réservé au règlement ; les observations (taux, prochain événement, source, available_ts) alimentent la recherche sans lookahead. Les features de funding existantes doivent expliciter lequel des deux flux elles consomment. Ne pas comptabiliser un taux estimé.
+- Invariants : identité venue/entité/compte/instrument/version sur events, config_id, ledger, cache et positions ; prix, quantité, multiplicateur, devise et FX typés ; calcul de marge/liquidation par venue. Aucune conversion FX, marge, fee, metadata, identité ou donnée manquante assimilée à zéro. Si un prérequis obligatoire manque : NO_ENTRY et reason stable, puis recovery autorisé si exposition existante et opération légalement permise.
+- NautilusTrader = candidat à prototyper derrière nos interfaces, pas dépendance adoptée. Comparer à un adaptateur SDK officiel minimal par venue, sur les mêmes fixtures. Godzilla = idées de crowding et lifecycle, code à adapter ; Alphalens et QuantStats = offline seulement. HFTBacktest et ABIDES réservés à l'arbitrage Hyperliquid, pas d'intégration Funding V1. Voir docs/RESEARCH_INTEGRATION_AUDIT.md.
+- Les règles de C0, de stop, de recovery, de ledger SQLite, de replay, de cfg-only, de pipeline unique et de validation restent inchangées. Le min-hold ne bloque jamais une réduction/sortie de sécurité. Auditer en Phase 0 la sémantique du PnL net et du buffer de coûts de §9.3 : ne pas soustraire les mêmes coûts deux fois par erreur ; un buffer de profit supplémentaire doit être nommé et documenté.
+- Les seuils de hedge historiques ne sont pas automatiquement transposés à la nouvelle unité ; réviser % vs fraction, tester contrats avec multiplicateur et cas de basis. Le changement de métrique et l'horizon H sont à confirmer avant implémentation, avec golden tests.
+- Aucun backtest historique sans validation explicite du scope dataset (§2.4). Aucun accès live ni trading sans gates de readiness, restrictions locales, droits du compte, validation des règles de contrat, paper 48h par profil (minimum opérationnel, pas preuve de rendement).

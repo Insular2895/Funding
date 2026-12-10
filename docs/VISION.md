@@ -1,5 +1,7 @@
 # 0) Vision globale
 
+> Vision actualisée 2026-12-10 : stratégie long spot/short perp same-venue, réutilisable sur plusieurs exchanges admissibles. Core déterministe propriétaire ; scanner global en V2 ; cross-exchange distinct V3. Les bibliothèques externes retenues sont des candidats limités à leurs responsabilités (voir [audit](RESEARCH_INTEGRATION_AUDIT.md)).
+
 Deux “produits” dans un seul codebase :
 
 1. **Core engine (commun)**
@@ -21,9 +23,9 @@ Deux “produits” dans un seul codebase :
 2. **Deux runners (même pipeline)**
 
 
-- **Backtest runner** : exécution “dans le temps” sur datasets Binance (event-driven / cycle-driven)
+- **Backtest runner** : exécution “dans le temps” sur datasets versionnés par venue (event-driven / cycle-driven)
 
-- **Live runner** : exécution en temps réel via API exchange (Binance)
+- **Live runner** : exécution en temps réel via API de la venue configurée et autorisée
 
 
 Règle : **mêmes décisions / même pipeline**. Seule la couche “broker/data source” change.
@@ -35,14 +37,14 @@ Règle : **mêmes décisions / même pipeline**. Seule la couche “broker/data 
 La stratégie v1 est désormais figée par le SPEC :
 
 ```text
-Binance Spot long + Binance USDⓈ-M perpetual short
+Long spot + short perpetual linéaire sur la même venue éligible
 ```
 
 Objectif :
 
 - acheter le spot ;
 - shorter le perp du même symbole ;
-- viser une neutralité notionnelle USD (`hedge_ratio_target = 1.0`) ;
+- viser une neutralité delta en unités normalisées (`hedge_ratio_target = 1.0`, convention proposée à valider), et surveiller séparément le basis et le notionnel ;
 - capter uniquement un funding positif **net** ;
 - ne jamais ouvrir une jambe seule volontairement ;
 - traiter `spot_only`, `perp_only`, `notional_mismatch`, `unknown_fill_state` comme états dégradés.
@@ -335,7 +337,7 @@ Priorité stricte : sécurité → validité → marché → opportunité → ex
 
 - Strategy Contract v1 :
 
-    - Binance Spot long + Binance USDⓈ-M perp short ;
+    - Long spot + short perpetual linéaire sur la même venue éligible ;
 
     - funding positif net uniquement ;
 
@@ -453,7 +455,7 @@ Mesures :
 
 ### Backtest
 
-- ingestion datasets Binance (funding, OI, prix, volume)
+- ingestion datasets versionnés par venue (funding, OI, prix, volume)
 
 - exécution **pas à pas dans le temps**
 
@@ -513,7 +515,7 @@ Seul le broker change.
 
 **Funding paper**
 
-- appliqué au funding event réel (8h)
+- appliqué au funding event réel (schedule versionné par instrument ; pas de 8 h imposé)
 
 - funding = notional × funding_rate
 
@@ -631,11 +633,11 @@ Chaque cycle :
 
 La structure cible (feuille blanche) :
 
-`funding_bot/   README.md   pyproject.toml / requirements.txt    config/     schema.py            # validation stricte types/ranges     defaults.yaml     loader.py    domain/     models.py            # dataclasses: MarketTick, Features, Scores, Decision, Order, Position, PortfolioState     enums.py             # states, actions, reason codes    data/     adapters/       binance_live.py    # API live       binance_dataset.py # lecture datasets (parquet/csv)     cache.py             # buffers rolling par symbole     integrity.py         # trous, retards, alignement funding timestamps     normalization.py     # z, percentile, corr    features/     compute.py           # calc features déterministes (facts)     vwap.py     volatility.py     microstructure.py    scores/     compression.py     decorrelation.py     dominance.py     aggregate.py    strategy/     market_filter.py     # framework 3 questions + rule d’or     decision_engine.py   # arbre déterministe, priorité gates     sizing.py            # exposition adaptative     exits.py             # sorties, timeouts, cooldown logic    risk/     risk_engine.py       # caps, dd, leverage, cooldown     kill_switch.py       # best effort close + stop     limits.py    execution/     broker_interface.py  # place/cancel/query     binance_broker.py     paper_broker.py     ledger.py            # idempotence, recovery, order tracking     slippage_model.py     fees.py    state/     state_machine.py     # INIT → PAPER/LIVE → RISK_OFF → STOP    backtest/     runner.py            # run time-driven     walkforward.py     grid_search.py     stress_test.py     reporting.py    observability/     logger.py            # JSON logs     metrics.py     replay.py     telemetry.py         # optional (telegram)    tests/     unit/     integration/`
+`funding_bot/   README.md   pyproject.toml / requirements.txt    config/     schema.py            # validation stricte types/ranges     defaults.yaml     loader.py    domain/     models.py            # dataclasses: MarketTick, Features, Scores, Decision, Order, Position, PortfolioState     enums.py             # states, actions, reason codes    data/     adapters/       <venue>_live.py    # API live derrière interface       venue_dataset.py # lecture datasets (parquet/csv)     cache.py             # buffers rolling par symbole     integrity.py         # trous, retards, alignement funding timestamps     normalization.py     # z, percentile, corr    features/     compute.py           # calc features déterministes (facts)     vwap.py     volatility.py     microstructure.py    scores/     compression.py     decorrelation.py     dominance.py     aggregate.py    strategy/     market_filter.py     # framework 3 questions + rule d’or     decision_engine.py   # arbre déterministe, priorité gates     sizing.py            # exposition adaptative     exits.py             # sorties, timeouts, cooldown logic    risk/     risk_engine.py       # caps, dd, leverage, cooldown     kill_switch.py       # best effort close + stop     limits.py    execution/     broker_interface.py  # place/cancel/query     <venue>_broker.py     paper_broker.py     ledger.py            # idempotence, recovery, order tracking     slippage_model.py     fees.py    state/     state_machine.py     # INIT → PAPER/LIVE → RISK_OFF → STOP    backtest/     runner.py            # run time-driven     walkforward.py     grid_search.py     stress_test.py     reporting.py    observability/     logger.py            # JSON logs     metrics.py     replay.py     telemetry.py         # optional (telegram)    tests/     unit/     integration/`
 
 ---
 
-# 15) Backtest “time-driven” sur datasets Binance (obligatoire)
+# 15) Backtest “time-driven” sur datasets versionnés par venue (obligatoire)
 
 ## Exigence
 
@@ -773,7 +775,7 @@ Le backtest doit :
 
 **Phase 6 — Live**
 
-- binance_live adapter
+- adaptateur live par venue
 
 - paper parity
 
