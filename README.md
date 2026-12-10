@@ -1,5 +1,7 @@
 # Funding Bot
 
+> **Direction produit (10 décembre 2026)** — V1 multi-exchange indépendante, positions cash & carry same-venue. Pas de dépendance Binance ni d'exchange live présélectionné. [Contrat adaptateurs](docs/EXCHANGE_ADAPTER_CONTRACT.md) · [Audit bibliothèques et protocole de validation](docs/RESEARCH_INTEGRATION_AUDIT.md). Dépôt documentaire : les fonctionnalités décrites sont des cibles, pas un bot opérationnel.
+
 <p align="center">
   <img alt="Funding Bot animated banner" src="assets/funding-bot-banner.svg" width="100%">
 </p>
@@ -22,7 +24,7 @@ Funding Bot est concu comme un moteur de decision vendable, reproductible et aud
 La strategie v1 est maintenant figée côté contrat produit :
 
 ```text
-Binance Spot long + Binance USD-M perpetual short
+Long spot + short perpetual linéaire sur la même venue éligible
 ```
 
 Le bot ne cherche pas a predire le prix. Il cherche a capter un funding positif net, uniquement si les couts, le slippage, le basis, la liquidite et le risque de marge laissent un edge conservateur.
@@ -41,6 +43,8 @@ Tout le reste reste commun : features, scores, market filter, risk, decision, le
 
 | Document | Role |
 |---|---|
+| [`docs/EXCHANGE_ADAPTER_CONTRACT.md`](docs/EXCHANGE_ADAPTER_CONTRACT.md) | Contrats venue/compte/instrument, éligibilité, données, funding, exécution et gates. |
+| [`docs/RESEARCH_INTEGRATION_AUDIT.md`](docs/RESEARCH_INTEGRATION_AUDIT.md) | Décisions KEEP/SKIP, fonctions externes, destinations, limites et benchmarks à exécuter. |
 | [`SPEC.md`](SPEC.md) | Source de verite produit : invariants, contrats, logique de risque, observabilite, packaging client et regles de validation. |
 | [`ROADMAP.md`](ROADMAP.md) | Ordre d'execution : phases, livrables, workflow Git, definition of done et discipline de merge. |
 | [`docs/STRATEGY_CONTRACT_V1.md`](docs/STRATEGY_CONTRACT_V1.md) | Tracabilite des sources et recommandations ayant servi a figer le contrat cash & carry v1. |
@@ -176,3 +180,8 @@ Le repository est actuellement en **Phase -1** : specification, structure et dis
 ---
 
 *Projet construit autour d'une idee simple : si une decision ne peut pas etre rejouee, expliquee et auditee, elle ne doit pas piloter de capital.*
+
+
+## Contrats de modules
+
+[Module index — 15 spécifications individuelles](docs/specs/MODULE_INDEX.md) : responsabilités, entrées/sorties, formules, invariants, scénarios d'échec, métriques, tests identifiés et gates de maturité. Documentation cible ; aucune implémentation ou venue live validée. Les choix externes sont expliqués dans [l'audit](docs/RESEARCH_INTEGRATION_AUDIT.md).

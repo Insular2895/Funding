@@ -1,5 +1,7 @@
 # ROADMAP.md — ordre d’exécution non discutable
 
+> Révision 2026-12-10 : roadmap V1 exchange-agnostic, same-venue, aucun exchange par défaut. Les contrats [adaptateurs](docs/EXCHANGE_ADAPTER_CONTRACT.md) et [audit R&D](docs/RESEARCH_INTEGRATION_AUDIT.md) s'appliquent à chaque ticket. Les candidats externes ne sont pas des dépendances approuvées. Respecter l'ordre ci-dessous, sans créer de moteur HFT.
+
   
   
 
@@ -757,7 +759,7 @@ Tests unitaires :
 
 - **Commandes opérateur terminal** : `risk_off / stop / pause_entries / resume` + persistance + audit
 
-- **Base “ops” BNB** (squelette), sans obligation live en Phase 2
+- **Base “ops” fee asset (BNB = exemple spécifique)** (squelette), sans obligation live en Phase 2
 
 - **Tests d’intégration obligatoires** (idempotence/recovery/kill switch)
 
@@ -965,13 +967,13 @@ Tests d’intégration :
   
   
 
-#### P2.8 Ops BNB (squelette, Phase 2)
+#### P2.8 Ops fee asset (squelette, Phase 2 ; optionnel)
 
   
 
 - Structure + hooks :
 
-- `bnb_manager.maybe_replenish(...)` retourne soit vide soit `OrderRequest(tag=OPS_BNB)`
+- `fee_asset_manager.maybe_replenish(...)` retourne soit vide soit `OrderRequest(tag=OPS_FEE_ASSET)`
 
 - Pas d’exigence d’achat réel en Phase 2 (juste plumbing + idempotence + logs)
 
@@ -1059,7 +1061,7 @@ Tests d’intégration :
 
 - **OPEN / CLOSE / ROTATE en paper** (end-to-end : orders → acks/fills → PortfolioState)
 
-- **Strategy Contract v1 implémenté** : Binance Spot + USDⓈ-M perp, long spot + short perp, hedge ratio 1.0
+- **Strategy Contract v1 implémenté** : Spot + perpetual linéaire sur une même venue éligible, long spot + short perp, hedge en unités normalisées du sous-jacent (convention à valider)
 
 - **Opportunity** carry / cash&carry nette, déterministe, testable, conforme SPEC 3.11
 
@@ -1083,11 +1085,11 @@ Tests d’intégration :
 
 - Scope v1 :
 
-- `exchange_scope="binance_only"`
+- `exchange_scope="same_venue_multi_adapter"`
 
-- `spot_connector="binance_spot"`
+- `spot_connector="<configured_spot_adapter>"`
 
-- `perp_connector="binance_usdm"`
+- `perp_connector="<configured_linear_perp_adapter>"`
 
 - `allowed_construction="long_spot_short_perp"`
 
@@ -1761,7 +1763,7 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-## 7) Phase 6 — Live runner + paper-live + Telegram + BNB manager (passage réel sans changer le core)
+## 7) Phase 6 — Live runner + paper-live + Telegram + fee asset manager optionnel (passage réel sans changer le core)
 
   
 
@@ -1769,17 +1771,17 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-- **Binance live DataSource + Broker** conformes aux **mêmes contrats** (SPEC §6.2 / §6.3)
+- **Live DataSource + Broker par venue éligible** conformes aux **mêmes contrats** (SPEC §6.2 / §6.3)
 
-- **Paper-live 48h** (données live + exécution paper) **sans crash** + restart-safe
+- **Paper-live 48h minimum par profil** (données live + exécution paper) **sans crash** + restart-safe
 
 - **Passage live** (execution réelle) **sans modifier le core engine** (seul `Broker` change)
 
 - **Telegram pilotage** (contrat commandes + audit) (SPEC §15)
 
-- **BNB fees manager** opérationnel (OPS séparées, idempotence) (SPEC §3.10 + §11)
+- **Fee asset manager** optionnel (OPS séparées, idempotence ; BNB seulement profil Binance autorisé) (SPEC §3.10 + §11)
 
-- **Margin guard** si le broker expose la capability (SPEC §9.1)
+- **Margin guard** obligatoire pour toute activation live (sinon blocked) (SPEC §9.1)
 
   
 
@@ -1801,9 +1803,9 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
 - Implémente :
 
-- `data/binance_live_datasource.py` : `capabilities()`, `get_funding_schedule()`, `stream(clock)`
+- `data/adapters/<venue>_live_datasource.py` : `capabilities()`, `get_funding_schedule()`, `stream(clock)`
 
-- `execution/binance_broker.py` : implémentation `Broker` (paper/live selon mode)
+- `execution/adapters/<venue>_broker.py` : implémentation `Broker` (paper/live selon mode)
 
 - Exigences :
 
@@ -1837,7 +1839,7 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
 - **0 double entry** (idempotence prouvée)
 
-- funding events appliqués correctement (tick.funding_rate seulement aux events)
+- funding events appliqués correctement (tick.funding_rate réservé au règlement, observation distincte, ledger dédupliqué)
 
 - logs JSONL + replay OK + métriques/alerting minimum
 
@@ -1877,15 +1879,15 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-#### P6.4 BNB manager (OPS fees) — activé
+#### P6.4 Fee asset manager (OPS fees) — optionnel, selon capability
 
   
 
-- Implémente SPEC §11 :
+- Implémente SPEC §12 :
 
 - check balances
 
-- place ordre OPS_BNB (SPOT) si sous `bnb_min_balance`
+- place ordre OPS_FEE_ASSET (SPOT) uniquement si capability vérifiée, sous le seuil du profil ; OPS_BNB est le cas spécifique Binance
 
 - idempotence via `client_order_id` dédié + ledger
 
@@ -1901,7 +1903,7 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-#### P6.5 Margin guard / basis guard (si capability dispo)
+#### P6.5 Margin guard / basis guard (gate live obligatoire)
 
   
 
@@ -1911,7 +1913,7 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
 - Sinon :
 
-- stub propre + ReasonCode `DATA_CAPABILITY_MISSING` si feature requise
+- stub explicite + ReasonCode `DATA_CAPABILITY_MISSING` ; paper/recherche peuvent rester dégradés, toute nouvelle entrée réelle est bloquée tant que la marge/liquidation n'est pas vérifiable
 
   
 
@@ -1945,11 +1947,11 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-- **Paper-live 48h validé** (preuves : logs + replay + ledger sans doublons + reboot OK)
+- **Paper-live 48h minimum validé par profil** (preuves : logs + replay + ledger sans doublons + reboot OK)
 
 - Telegram opérationnel et audité
 
-- BNB manager opérationnel et idempotent
+- Fee asset manager opérationnel et idempotent si applicable, sinon explicitement désactivé
 
 - Passage live effectué **sans modification du core engine** (seul broker/execution_mode change)
 
@@ -2040,8 +2042,8 @@ Objectif : reboot-safe + audit conservé.
   - `chmod +x install.sh && ./install.sh`
 - `install.sh` demande :
   - `LICENSE_KEY`
-  - `BINANCE_API_KEY`
-  - `BINANCE_API_SECRET`
+  - `<VENUE>_API_KEY` (si requis)
+  - `<VENUE>_API_SECRET` (si requis)
   - Telegram optionnel
 - `install.sh` génère `INSTANCE_ID`, écrit `.env`, lance `docker compose up -d`.
 
@@ -2127,7 +2129,7 @@ Le `/v1/verify` ne doit jamais dépendre d’un email lent ou d’un webhook blo
 
 - **Local** : docker-compose, `.env`, replay/paper.
 - **Staging** : même topologie que prod, paper 24/7, alerting actif.
-- **Prod** : sous-compte Binance dédié, clés séparées, paramètres verrouillés.
+- **Prod** : compte/sous-compte dédié par venue et entité éligibles, clés séparées, paramètres verrouillés.
 - Passage live :
   - `MODE=paper` par défaut ;
   - `PAPER_MIN_SECONDS=172800` ;
@@ -2195,3 +2197,41 @@ Toujours fournir :
 - ZIP/repo à l’instant T
 
 - état actuel : phase en cours + tickets ouverts + tests rouges/verts
+
+
+## Addendum — tickets transversaux obligatoires (2026-12-10)
+
+| Phase | Ticket | Livrable / gate |
+|---|---|---|
+| -1 | R-01 | Revue SPEC et contrat adaptateur ; conventions base/notionnel, horizon et unités validées avant code ; source et version fixées. |
+| 0 | P0-A | InstrumentKey, PairKey, VenueProfile, normalisation USD/quote/FX, fixtures 2 venues ; une paire spot/perp same-venue ; rejet mismatch/multiplicateur/metadata inconnus. |
+| 0 | P0-B | Observation/schedule/settlement séparés, as-of, données figées, golden funding 1/2/4/8h et changement d'intervalle. |
+| 1 | P1-A | Lifecycle monitor, eligibility/capability registry, blocage entrée sur inconnue/suspension/delist ; replay point-in-time. |
+| 1 | P1-B | Crowding features en shadow/offline uniquement, identités exactes, ratios typés, aucune valeur manquante = 0. |
+| 2 | P2-A | PaperBroker déterministe : IOC, frais, slippage, partial fills, hedge repair, crash et déduplication ; ledger multi-venue namespace. |
+| 2 | P2-B | Spike NautilusTrader vs SDK officiel minimal (une venue éligible + fixtures seconde venue), simulation offline des règlements et tests de transport. Ne pas adopter si invariants/licence ou simplicité échouent. |
+| 3 | P3-A | Edge sur horizon H, couverture normalisée, min-hold cohérent, capacité et coût de capital par venue. |
+| 4 | P4-A | Alphalens-inspired economic labels, IC, quantiles et ablation ; QuantStats daily returns (365 si crypto quotidien complet) ; manifest versionné. |
+| 5 | P5-A | Walk-forward/holdout purgé, stress, MC par trades/blocs, gates et coût du sur-filtrage ; dataset scope validé par décideur avant toute campagne. |
+| 6 | P6-A | Choisir le premier profil réellement autorisé, tests de réconciliation/funding/fees/marge, paper 48h+ et kill tests ; approbation explicite avant live. Ajouter une autre venue uniquement avec le même pack. |
+| 6+ | P6-B | V2 scanner global read-only après stabilité V1 ; V3 cross-venue nécessite nouvelle décision produit et SPEC. |
+
+HFTBacktest / ABIDES ne font pas partie des tickets Funding. Aucun benchmark de rentabilité ou de performance de packages n'est revendiqué à ce stade. Voir protocole détaillé dans docs/RESEARCH_INTEGRATION_AUDIT.md.
+
+
+## Contrats individuels — matrice de réalisation obligatoire
+
+Voir [MODULE_INDEX](docs/specs/MODULE_INDEX.md) et ses tests identifiés. Ajouter aux tickets transversaux ci-dessus ; pas de phase indépendante ni microservice supplémentaire par module.
+
+| Phase | Modules / livrables | Gate de sortie |
+|---|---|---|
+| -1 | BenchmarkProtocol et revue conventions | Contrats et conventions ouvertes approuvés ; scope dataset non implicite. |
+| 0 | ExchangeAdapter interfaces, InstrumentRegistry, CapabilityRegistry types, FundingEngine event types, CollateralEngine FX/units | EA-01, IR, CR types, FU schedule/as-of, CO fixtures sur deux profils synthétiques. |
+| 1 | CapabilityRegistry, InstrumentLifecycleEngine, CrowdingEngine shadow, LiquidityEngine filters, CounterpartyRiskEngine contrat | LC/CR tests, CW missing/shadow, LI freshness, no entry sur inconnue obligatoire. C0 identique. |
+| 2 | ExchangeAdapter/PaperBroker, FundingEngine settlements, FeeEngine, CollateralEngine reservations, MarginAndLiquidationEngine, HedgeEngine, LiquidityEngine fills | EA/FU/FE/CO/MA/HE/LI golden et crash/replay ; B1/B2/B3/B7 offline. SDK vs Nautilus, choix conditionnel. |
+| 3 | Opportunity/Allocator, FundingEngine H, HedgeEngine, CounterpartyRiskEngine, Liquidity/Fee/Margin/Collateral | CP caps/reserve, edge et horizon net, tests capacity et sécurité ; aucune rotation violant caps. |
+| 4 | FactorValidationEngine, PerformanceEngine, CrowdingEngine | FV/PE et B4/B6 après validation explicite du dataset ; pas de package live. |
+| 5 | BenchmarkProtocol, ablation OOS et promotion | KEEP/SKIP/INCONCLUSIVE justifiés ; crowding reste OFF/SHADOW si non approuvé. |
+| 6 | Pack d'admission par profil | B8 + licences + preuves exactes venue, paper >=48h, reboot/reconcile, autorisation explicite. |
+
+Chaque ticket doit référencer les IDs de tests, source/commit, fixtures, output et DoD. Aucun benchmark n'est considéré réussi sur la base de ce document.

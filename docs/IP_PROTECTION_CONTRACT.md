@@ -1,5 +1,7 @@
 # IP Protection Contract
 
+> Révision 2026-12-10 : le runtime propriétaire reste séparé des adaptateurs et bibliothèques externes. La protection IP ne doit jamais contrevenir à leurs licences ; aucun framework candidat n'est approuvé pour redistribution.
+
 Version : 1.0
 Statut : contrat de protection anti-copie / anti-reverse pour package client.
 
@@ -151,7 +153,7 @@ Donc :
 
 - `LICENSE_API_KEY` côté client est seulement un identifiant de produit/rate-limit, pas un secret de sécurité fort ;
 - la vraie décision d’autorisation est côté serveur ;
-- les clés Binance appartiennent au client et restent dans son `.env` local ;
+- les clés de chaque exchange appartiennent au client et restent dans son `.env` local ;
 - les secrets serveur restent sur Render/Supabase/BTCPay/GitHub Secrets ;
 - aucune clé serveur dans Docker client ;
 - aucune règle business critique ne dépend uniquement d’un check local patchable.
@@ -246,3 +248,10 @@ Si la stratégie devient un actif très sensible :
 ```text
 Passer le coeur décisionnel côté serveur.
 ```
+
+
+## 12) Gate licences des adaptateurs et outils R&D
+
+- Maintenir une matrice composant/version/licence/usage/obligations, SBOM, notices, preuve de conformité avant livraison. NautilusTrader (LGPL-3.0 dans la source inspectée) : vérifier précisément le linking, les modifications et les droits des destinataires ; ne pas supposer que le packaging fermé annule les obligations. Si incompatible avec notre distribution, utiliser un SDK officiel adapté ou implémenter l'adaptateur sans copie de code non autorisée.
+- Godzilla (Apache-2.0 annoncé) : conserver les notices si du code est réutilisé après revue ; préférence pour les idées et une implémentation indépendante corrigée. Alphalens, QuantStats, D-Tale : recherche isolée, pas de livraison par défaut. Vérifier licences exactes, dépendances transitives et droits des datasets avant chaque release.
+- Aucun secret d'exchange, mapping client ni stratégie sensible supplémentaire dans la documentation publique ; aucun accès live activé par ce document.

@@ -1,5 +1,7 @@
 ### Features (au total) — ce que le bot sait faire, par couches
 
+> Révision 2026-12-10 : inventaire cible, pas implémentation. Voir [EXCHANGE_ADAPTER_CONTRACT.md](EXCHANGE_ADAPTER_CONTRACT.md) et [RESEARCH_INTEGRATION_AUDIT.md](RESEARCH_INTEGRATION_AUDIT.md).
+
 #### A) Core (toujours présent, commun backtest/paper/live)
 
 1. **Pipeline déterministe unique**
@@ -43,7 +45,7 @@
 
 - avance dans le temps via `Clock` (UTC ms)
 
-- stream ticks depuis dataset (Binance dataset adapter)
+- stream ticks depuis dataset (adaptateur dataset venue-aware)
 
 - applique exactement le même engine que le live (parité)
 
@@ -51,7 +53,7 @@
 6. **Live runner real-time**
 
 
-- stream ticks en temps réel via API exchange (Binance)
+- stream ticks en temps réel via API de la venue configurée et autorisée
 
 - même pipeline, seule la source data change
 
@@ -256,12 +258,12 @@ Sortie : `MARKET_OK / MARKET_DEFENSIVE / MARKET_NO_TRADE` + reasons.
 
 - slippage
 
-- funding appliqué seulement sur événements 8h (00/08/16 UTC)
+- funding appliqué seulement aux règlements du schedule versionné par instrument ; observation indicative distincte, aucune cadence 8h imposée
 
 - PnL plausible
 
 
-29. **Binance broker (live)**
+29. **Broker par venue (live)**
 
 
 - impl réelle `place/cancel/sync`
@@ -276,11 +278,11 @@ Sortie : `MARKET_OK / MARKET_DEFENSIVE / MARKET_NO_TRADE` + reasons.
 30. **Strategy Contract v1 — cash & carry spot/perp**
 
 
-- scope v1 : Binance Spot + Binance USDⓈ-M perpetual
+- scope v1 : Spot + perpetual linéaire sur une même venue éligible
 
 - construction unique : long spot + short perp
 
-- hedge cible : `hedge_ratio_target = 1.0`
+- hedge cible : `hedge_ratio_target = 1.0` ; convention base units proposée pour les contrats linéaires, à valider
 
 - funding négatif, cross-exchange, DEX/CEX, perp/perp et short spot exclus en v1
 
@@ -577,7 +579,7 @@ Oui, et c’est précisément l’objectif de l’architecture.
 
 ### 1) Tests sur datasets (backtest)
 
-- Backtest runner lit des datasets (Binance) et avance “dans le temps”
+- Backtest runner lit des datasets figés par venue et avance “dans le temps”
 
 - Même pipeline que le live
 
@@ -607,7 +609,7 @@ Condition : dataset doit contenir (au minimum) prix/funding. OI/volume/bid-ask =
 
 - Live runner + execution_mode=LIVE
 
-- Même engine, seul le broker change (paper → binance_broker)
+- Même engine, seul le broker change (paper → venue_broker)
 
 - Ledger SQLite obligatoire = restart-safe et anti-doublon
 
@@ -622,7 +624,7 @@ Condition : dataset doit contenir (au minimum) prix/funding. OI/volume/bid-ask =
 
 - Kill switch testé (drawdown)
 
-- Paper test 48h sans crash
+- Paper test 48h minimum par profil sans crash
 
 - Logs corrects + replay possible (au moins via logs)
 
@@ -635,3 +637,17 @@ Condition : dataset doit contenir (au minimum) prix/funding. OI/volume/bid-ask =
 - Backup + restore drill validés
 
 - Rollback testé sur staging
+
+
+## M) Extensions retenues / candidates (2026-12-10)
+
+- Core : VenueProfile, InstrumentKey/PairKey, schedule versionné, observations et règlements distincts, unités base/quote/settlement, capabilities d'exécution/marge/permissions ; journal de provenance et eligibility. Garde lifecycle (delisting, suspension, changement contractuel, frais, intervalle, marge) inspirée de Godzilla, fail-closed pour nouvelles entrées.
+- Facteurs crowding candidats : OI notionnel/capitalisation circulante, volume perp/spot comparable, âge de listing et funding annualisé par schedule. Aucun seuil Godzilla repris ; identités exactes, données point-in-time, données absentes explicites ; shadow jusqu'à validation d'ablation.
+- Broker : NautilusTrader vs SDK officiel minimal derrière interfaces ; aucun moteur externe ne décide le hedge ou le recovery. Fee asset manager optionnel, désactivé par défaut.
+- Offline : Alphalens-inspired IC/quantiles/turnover, labels PnL net et risque de queue de distribution, ablation walk-forward ; QuantStats pour reporting sur rendements de l'equity réelle, sans annualisation 252 implicite ; D-Tale local facultatif, GS Quant référence uniquement.
+- Hors Funding V1 : HFTBacktest, ABIDES, Godzilla C++ core, HeraclesQL, Notebooker, Gryphon, Empyrical comme dépendance, arbitrage cross-venue, perp/perp.
+
+
+## N) Contrats individuels et statut
+
+Les responsabilités détaillées sont dans [MODULE_INDEX](specs/MODULE_INDEX.md). En particulier FeeEngine (VIP/rebates/fee asset), CollateralEngine (FX/haircuts/depeg), MarginAndLiquidationEngine (formules spécifiques), CounterpartyRiskEngine (caps venue/entité/groupe), LiquidityEngine (book walk/capacité), Crowd/Lifecycle, FactorValidation et Performance. Tous sont des contrats, pas du code. Crowd features en shadow avant promotion, lifecycle fail-closed, research offline. Les tests identifiés et la roadmap définissent les preuves attendues.
