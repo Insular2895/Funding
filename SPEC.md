@@ -394,11 +394,11 @@ Phase 1 : aucune génération d’orders (pas d’opportunity / pas d’allocato
 
   
 
-### 3.10 BNB fees manager : opérations séparées des trades
+### 3.10 Fee asset manager optionnel : opérations séparées des trades
 
   
 
-- Les achats de BNB pour fees sont des ops, pas des trades de stratégie.
+- Les achats d'actif de frais sont des ops, pas des trades de stratégie. BNB est uniquement l'exemple Binance ; le module est désactivé si capability non vérifiée.
 
 - Respectent idempotence, logs, ledger.
 
@@ -776,16 +776,9 @@ Exemples recommandés :
 
 ### 5.3.1 Cycle de funding (structurel)
 
-**Temporalités fixes par contrat**
+**Temporalités effectives et versionnées par contrat**
 
-- 1h
-    
-- 4h
-    
-- 8h
-    
-
-👉 Non optimisable, **lu uniquement depuis `FundingSchedule`**.
+Exemples : 1 h, 2 h, 4 h, 8 h ; liste non exhaustive. Les échéances peuvent changer. Le calendrier n'est pas optimisable, il est lu uniquement depuis `FundingSchedule` avec preuve point-in-time.
 
 **Utilisation**
 
@@ -864,7 +857,7 @@ Exemples recommandés :
 
 ### 5bis.1 Données brutes (immutables)
 
-`data/   raw/     binance/       BTCUSDT.parquet       ETHUSDT.parquet`
+`data/raw/<venue>/<product_type>/<instrument_id>/<date>.parquet`
 
 - jamais modifiées
     
@@ -1320,7 +1313,7 @@ OrderRequest
 
 - reduce_only: bool
 
-- tag: str (STRATEGY | EXIT | OPS_BNB | RECOVERY)
+- tag: str (STRATEGY | EXIT | OPS_FEE_ASSET | RECOVERY ; OPS_BNB alias historique du profil Binance)
 
 - meta: dict
 
@@ -1460,7 +1453,7 @@ Responsabilités :
 
 - capabilities() -> dict (has_oi, has_bid_ask, has_spot, has_margin, etc.)
 
-- get_funding_schedule(symbol) -> FundingSchedule
+- get_funding_schedule(instrument_key) -> FundingSchedule (version point-in-time)
 
 - stream(clock) -> Iterator[MarketTick]
 
@@ -1476,11 +1469,11 @@ Responsabilités :
 
 - cancel_order(client_order_id)
 
-- sync_positions() -> dict[str, Position]
+- sync_positions() -> dict[InstrumentKey, Position]
 
 - get_balances() -> dict[str, float]
 
-- get_margin_ratio() -> Optional[float] (si dispo)
+- get_margin_ratio() -> Optional[float] (si dispo ; live bloqué si état de marge requis non vérifié)
 
 - set_fees_pay_asset(asset: str) (optionnel)
 
@@ -1756,7 +1749,7 @@ Ordre strict, figé :
 
 - `funding_schedule_by_symbol`: `dict[InstrumentKey, FundingSchedule]` (nom historique ; clé venue/instrument/version) (obligatoire)
 
-- chaque `FundingSchedule.event_hours_utc` doit être trié + unique
+- si `FundingSchedule.event_hours_utc` est applicable, il doit être trié + unique ; sinon échéances UTC explicites versionnées. Le mode fixed n'est admis que pour un profil ou un sous-univers à calendrier fixe documenté, jamais comme valeur globale.
 
   
 
@@ -2377,16 +2370,16 @@ Ces échelles sont **contractuelles** et utilisées à des phases différentes (
 
 - Événements discrets dépendants du contrat :
     
-    - 1h / 4h / 8h selon le symbole.
+    - Échéances versionnées par venue/instrument, par exemple 1 h / 2 h / 4 h / 8 h, sans intervalle imposé.
         
 - Ce ne sont **pas des bougies**.
     
 
 **Règles**
 
-- `tick.funding_rate` est `NULL` sur la majorité des ticks.
+- `tick.funding_rate` est `NULL` hors événements de règlement ; les observations indicatives distinctes peuvent être disponibles entre deux règlements.
     
-- Il devient non-null **uniquement** aux timestamps funding event.
+- Il devient non-null uniquement pour un événement de règlement effectivement disponible ; conserver effective_ts et available_ts distincts.
     
 - Le bot :
     
@@ -4143,7 +4136,7 @@ Exemples :
 
 - `feature/crash-regime-flag`
 
-- `feature/bnb-fees-manager`
+- `feature/fee-asset-manager`
 
 - `experiment/new-opportunity-score`
 

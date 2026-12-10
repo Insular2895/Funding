@@ -43,6 +43,8 @@ Tout le reste reste commun : features, scores, market filter, risk, decision, le
 
 | Document | Role |
 |---|---|
+| [`docs/EXCHANGE_ADAPTER_CONTRACT.md`](docs/EXCHANGE_ADAPTER_CONTRACT.md) | Contrats venue/compte/instrument, éligibilité, données, funding, exécution et gates. |
+| [`docs/RESEARCH_INTEGRATION_AUDIT.md`](docs/RESEARCH_INTEGRATION_AUDIT.md) | Décisions KEEP/SKIP, fonctions externes, destinations, limites et benchmarks à exécuter. |
 | [`SPEC.md`](SPEC.md) | Source de verite produit : invariants, contrats, logique de risque, observabilite, packaging client et regles de validation. |
 | [`ROADMAP.md`](ROADMAP.md) | Ordre d'execution : phases, livrables, workflow Git, definition of done et discipline de merge. |
 | [`docs/STRATEGY_CONTRACT_V1.md`](docs/STRATEGY_CONTRACT_V1.md) | Tracabilite des sources et recommandations ayant servi a figer le contrat cash & carry v1. |

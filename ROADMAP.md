@@ -973,7 +973,7 @@ Tests d’intégration :
 
 - Structure + hooks :
 
-- `fee_asset_manager.maybe_replenish(...)` retourne soit vide soit `OrderRequest(tag=OPS_BNB)`
+- `fee_asset_manager.maybe_replenish(...)` retourne soit vide soit `OrderRequest(tag=OPS_FEE_ASSET)`
 
 - Pas d’exigence d’achat réel en Phase 2 (juste plumbing + idempotence + logs)
 
@@ -1839,7 +1839,7 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
 - **0 double entry** (idempotence prouvée)
 
-- funding events appliqués correctement (tick.funding_rate seulement aux events)
+- funding events appliqués correctement (tick.funding_rate réservé au règlement, observation distincte, ledger dédupliqué)
 
 - logs JSONL + replay OK + métriques/alerting minimum
 
@@ -1883,11 +1883,11 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-- Implémente SPEC §11 :
+- Implémente SPEC §12 :
 
 - check balances
 
-- place ordre OPS_BNB (SPOT) si sous `bnb_min_balance`
+- place ordre OPS_FEE_ASSET (SPOT) uniquement si capability vérifiée, sous le seuil du profil ; OPS_BNB est le cas spécifique Binance
 
 - idempotence via `client_order_id` dédié + ledger
 
@@ -1903,7 +1903,7 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-#### P6.5 Margin guard / basis guard (si capability dispo)
+#### P6.5 Margin guard / basis guard (gate live obligatoire)
 
   
 
@@ -1913,7 +1913,7 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
 - Sinon :
 
-- stub propre + ReasonCode `DATA_CAPABILITY_MISSING` si feature requise
+- stub explicite + ReasonCode `DATA_CAPABILITY_MISSING` ; paper/recherche peuvent rester dégradés, toute nouvelle entrée réelle est bloquée tant que la marge/liquidation n'est pas vérifiable
 
   
 
@@ -1947,7 +1947,7 @@ Remplace l’idée “min_hold_minutes” par une logique économique.
 
   
 
-- **Paper-live 48h validé** (preuves : logs + replay + ledger sans doublons + reboot OK)
+- **Paper-live 48h minimum validé par profil** (preuves : logs + replay + ledger sans doublons + reboot OK)
 
 - Telegram opérationnel et audité
 

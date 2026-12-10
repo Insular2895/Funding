@@ -461,7 +461,7 @@ Mesures :
 
 - aucun accès au futur
 
-- funding appliqué aux timestamps réels (8h)
+- funding appliqué aux règlements du calendrier effectif par venue/instrument, sans cadence imposée
 
 
 ### Parité stricte
@@ -471,7 +471,7 @@ Même pipeline que le live :
 - data → features → decision → risk → broker → ledger
 
 
-Seul le broker change.
+Seuls Clock, DataSource et Broker changent selon mode ; core commun et contrats identiques.
 
 
 ## 10,5) Paper Test 48h — PROTOCOLE FINAL (OBLIGATOIRE)
@@ -517,7 +517,7 @@ Seul le broker change.
 
 - appliqué au funding event réel (schedule versionné par instrument ; pas de 8 h imposé)
 
-- funding = notional × funding_rate
+- funding = notionnel de règlement × taux réalisé signé selon règle venue, devise et FX explicites ; aucun paiement depuis une observation indicative
 
 - anti-doublon strict
 

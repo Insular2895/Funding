@@ -258,7 +258,7 @@ Sortie : `MARKET_OK / MARKET_DEFENSIVE / MARKET_NO_TRADE` + reasons.
 
 - slippage
 
-- funding appliqué seulement sur événements 8h (00/08/16 UTC)
+- funding appliqué seulement aux règlements du schedule versionné par instrument ; observation indicative distincte, aucune cadence 8h imposée
 
 - PnL plausible
 
@@ -624,7 +624,7 @@ Condition : dataset doit contenir (au minimum) prix/funding. OI/volume/bid-ask =
 
 - Kill switch testé (drawdown)
 
-- Paper test 48h sans crash
+- Paper test 48h minimum par profil sans crash
 
 - Logs corrects + replay possible (au moins via logs)
 

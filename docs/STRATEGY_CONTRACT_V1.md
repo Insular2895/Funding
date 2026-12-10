@@ -107,12 +107,12 @@ Il ne doit jamais être choisi par la stratégie.
 
 Implémentation :
 
-- récupérer ou valider `funding_interval_hours` par symbole ;
+- récupérer ou valider l'intervalle et les échéances explicites par venue/instrument/version, y compris les changements historiques ;
 - stocker `funding_event_ts` explicites ;
-- appliquer `tick.funding_rate` uniquement aux timestamps de funding event ;
+- réserver `tick.funding_rate` aux événements de règlement, et stocker les observations indicatives séparément avec available_ts ;
 - invalider le run si le schedule est inconnu ou incohérent.
 
-### 3.4 Contraintes d'ordre Binance
+### 3.4 Contraintes d'ordre — Binance comme exemple historique
 
 Règle vérifiée :
 
