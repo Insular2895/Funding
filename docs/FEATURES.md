@@ -646,3 +646,8 @@ Condition : dataset doit contenir (au minimum) prix/funding. OI/volume/bid-ask =
 - Broker : NautilusTrader vs SDK officiel minimal derrière interfaces ; aucun moteur externe ne décide le hedge ou le recovery. Fee asset manager optionnel, désactivé par défaut.
 - Offline : Alphalens-inspired IC/quantiles/turnover, labels PnL net et risque de queue de distribution, ablation walk-forward ; QuantStats pour reporting sur rendements de l'equity réelle, sans annualisation 252 implicite ; D-Tale local facultatif, GS Quant référence uniquement.
 - Hors Funding V1 : HFTBacktest, ABIDES, Godzilla C++ core, HeraclesQL, Notebooker, Gryphon, Empyrical comme dépendance, arbitrage cross-venue, perp/perp.
+
+
+## N) Contrats individuels et statut
+
+Les responsabilités détaillées sont dans [MODULE_INDEX](specs/MODULE_INDEX.md). En particulier FeeEngine (VIP/rebates/fee asset), CollateralEngine (FX/haircuts/depeg), MarginAndLiquidationEngine (formules spécifiques), CounterpartyRiskEngine (caps venue/entité/groupe), LiquidityEngine (book walk/capacité), Crowd/Lifecycle, FactorValidation et Performance. Tous sont des contrats, pas du code. Crowd features en shadow avant promotion, lifecycle fail-closed, research offline. Les tests identifiés et la roadmap définissent les preuves attendues.

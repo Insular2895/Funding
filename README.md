@@ -180,3 +180,8 @@ Le repository est actuellement en **Phase -1** : specification, structure et dis
 ---
 
 *Projet construit autour d'une idee simple : si une decision ne peut pas etre rejouee, expliquee et auditee, elle ne doit pas piloter de capital.*
+
+
+## Contrats de modules
+
+[Module index — 15 spécifications individuelles](docs/specs/MODULE_INDEX.md) : responsabilités, entrées/sorties, formules, invariants, scénarios d'échec, métriques, tests identifiés et gates de maturité. Documentation cible ; aucune implémentation ou venue live validée. Les choix externes sont expliqués dans [l'audit](docs/RESEARCH_INTEGRATION_AUDIT.md).

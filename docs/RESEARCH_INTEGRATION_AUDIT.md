@@ -60,3 +60,8 @@ Proposition de branches futures : research/funding-contract-review, research/ven
 ## 6. Sources non prioritaires
 
 [ABIDES](https://github.com/jpmorganchase/abides-jpmc-public) ; [HFTBacktest](https://github.com/nkaz001/hftbacktest) (replay sans impact propre, utile Hyperliquid) ; [HeraclesQL](https://github.com/hudson-trading/heracles-ql) ; [D-Tale](https://github.com/man-group/dtale) ; [Notebooker](https://github.com/man-group/notebooker) ; [Gryphon](https://github.com/garethdmm/gryphon). Leurs READMEs/sections pertinentes ont été consultés lors de la présélection ; pas d'audit complet ni benchmark package. Ne pas ajouter en dépendance parce qu'un fonds utilise un outil.
+
+
+## 7. Passage des décisions aux contrats exécutables
+
+[MODULE_INDEX](specs/MODULE_INDEX.md) lie chaque choix à son contrat individuel, ses formules, entrées/sorties, tests et critères d'acceptation. Godzilla : [CrowdingEngine](specs/CrowdingEngine.md) (OFF/SHADOW, ENFORCED seulement après ablation), [InstrumentLifecycleEngine](specs/InstrumentLifecycleEngine.md) (garde interne obligatoire). Nautilus : [ExchangeAdapter](specs/ExchangeAdapter.md), SDK minimal baseline par venue. Alphalens : [FactorValidationEngine](specs/FactorValidationEngine.md), QuantStats : [PerformanceEngine](specs/PerformanceEngine.md), tous deux offline. [BenchmarkProtocol](specs/BenchmarkProtocol.md) définit B1–B8 et statuts NOT_RUN/PASS/FAIL/INCONCLUSIVE. Aucun benchmark de packages n'a été exécuté par cette révision. Les dépendances écartées restent écartées.

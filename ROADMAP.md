@@ -2217,3 +2217,21 @@ Toujours fournir :
 | 6+ | P6-B | V2 scanner global read-only après stabilité V1 ; V3 cross-venue nécessite nouvelle décision produit et SPEC. |
 
 HFTBacktest / ABIDES ne font pas partie des tickets Funding. Aucun benchmark de rentabilité ou de performance de packages n'est revendiqué à ce stade. Voir protocole détaillé dans docs/RESEARCH_INTEGRATION_AUDIT.md.
+
+
+## Contrats individuels — matrice de réalisation obligatoire
+
+Voir [MODULE_INDEX](docs/specs/MODULE_INDEX.md) et ses tests identifiés. Ajouter aux tickets transversaux ci-dessus ; pas de phase indépendante ni microservice supplémentaire par module.
+
+| Phase | Modules / livrables | Gate de sortie |
+|---|---|---|
+| -1 | BenchmarkProtocol et revue conventions | Contrats et conventions ouvertes approuvés ; scope dataset non implicite. |
+| 0 | ExchangeAdapter interfaces, InstrumentRegistry, CapabilityRegistry types, FundingEngine event types, CollateralEngine FX/units | EA-01, IR, CR types, FU schedule/as-of, CO fixtures sur deux profils synthétiques. |
+| 1 | CapabilityRegistry, InstrumentLifecycleEngine, CrowdingEngine shadow, LiquidityEngine filters, CounterpartyRiskEngine contrat | LC/CR tests, CW missing/shadow, LI freshness, no entry sur inconnue obligatoire. C0 identique. |
+| 2 | ExchangeAdapter/PaperBroker, FundingEngine settlements, FeeEngine, CollateralEngine reservations, MarginAndLiquidationEngine, HedgeEngine, LiquidityEngine fills | EA/FU/FE/CO/MA/HE/LI golden et crash/replay ; B1/B2/B3/B7 offline. SDK vs Nautilus, choix conditionnel. |
+| 3 | Opportunity/Allocator, FundingEngine H, HedgeEngine, CounterpartyRiskEngine, Liquidity/Fee/Margin/Collateral | CP caps/reserve, edge et horizon net, tests capacity et sécurité ; aucune rotation violant caps. |
+| 4 | FactorValidationEngine, PerformanceEngine, CrowdingEngine | FV/PE et B4/B6 après validation explicite du dataset ; pas de package live. |
+| 5 | BenchmarkProtocol, ablation OOS et promotion | KEEP/SKIP/INCONCLUSIVE justifiés ; crowding reste OFF/SHADOW si non approuvé. |
+| 6 | Pack d'admission par profil | B8 + licences + preuves exactes venue, paper >=48h, reboot/reconcile, autorisation explicite. |
+
+Chaque ticket doit référencer les IDs de tests, source/commit, fixtures, output et DoD. Aucun benchmark n'est considéré réussi sur la base de ce document.

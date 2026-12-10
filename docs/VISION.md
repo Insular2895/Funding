@@ -785,3 +785,8 @@ Le backtest doit :
 - licence online : anti-partage, révocation, grace period
 - paiement + delivery : BTCPay, orders, licences, lien/email
 - production readiness : CI, security scans, migrations, backups, rollback
+
+
+## Contrats multi-venue
+
+Le [MODULE_INDEX](specs/MODULE_INDEX.md) formalise les nouvelles briques dans le core existant, sans ajouter quinze services. Le projet reste un moteur cash & carry déterministe same-venue avec recherche offline. La compatibilité et le risque sont vérifiés par profil ; pas de dépendance Binance ni d'activation live par défaut. Les paramètres et packages ne sont pas considérés validés sans les preuves prévues.
